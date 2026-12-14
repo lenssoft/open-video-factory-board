@@ -1,0 +1,142 @@
+# Slop Factory – an 18 s self-ironic rap jingle: a rap crew making AI slop on a laptop. See brief.md.
+# Also the first end-to-end check of the production dashboard (every pipeline path once).
+title: "Slop Factory"
+type: music-video          # music-video → LTX-2.5 audio-to-video on the approved song | video → LTX-2.5 image-to-video
+personas: []              # no global personas: the crew is described in every prompt → z-image-turbo keyframes
+
+keyframes:
+  model: klein              # only used by persona scenes (none here); kept so a persona scene never falls back to Qwen-Image 2.1 (research licence)
+
+edit:
+  intro: none
+  outro: none
+  end: 18                   # the whole approved take (r05 v4 is 18.0 s; vocals end at 15.9, the beat rides out)
+
+format:
+  image: { width: 1280, height: 736 }       # keyframes
+  video: { width: 960, height: 544, fps: 24 } # LTX a2v stage-1 size (final output is x2)
+
+# Step 2 – ACE-Step 1.5 (model: aio = turbo all-in-one checkpoint, preferred | xl = XL turbo)
+music:
+  model: aio
+  variants: 4
+  tags: >-
+    hip hop, rap, hard-hitting boom-bap drums, deep 808 bass, crisp hi-hats, dark piano loop, vinyl crackle,
+    confident rhythmic male rap vocal, clear flow, punchy ad-libs, catchy chanted hook, head-nodding groove
+  lyrics: |
+    [Verse]
+    Type a prompt and press the button,
+    Out comes something out of nothing!
+    Counting fingers, checking faces,
+    Fingers crossed it's not just feces
+
+    [Outro]
+    Slop factory, we don't stop,
+    Ten more takes and it's still slop!
+  lyrics_approved: { at: "2026-12-03T07:57:38.392Z", hash: "c6cf39b9bd3d" }
+  bpm: 90
+  keyscale: C minor
+  language: en
+  timesignature: 4
+  duration: 18            # seconds (cut to 15 s in the timeline)
+
+# Steps 3–4 – scenes cut on the lyric lines of the approved take r05 v4 (Whisper on its vocal stem, edit/lyrics-whisper.json)
+scenes_approved: { at: "2026-12-03T08:49:46.580Z", hash: "574ba670fba3" }
+scenes:
+  - id: sc01
+    line: Type a prompt and press the button
+    start: 0
+    duration: 2.9
+    personas: []
+    image:
+      prompt: "Close-up, chest up, of a rapper in his late twenties with dark brown skin, short twists bleached
+        blond at the tips, a thin gold chain, an oversized mustard-yellow hoodie and black over-ear headphones
+        around his neck, leaning over the laptop with his fingers on the keyboard, his face lit cyan by the
+        screen, the big red arcade button on the desk beside it. Over his shoulder, softly out of focus, a
+        woman in her mid-twenties with long black box braids in a high ponytail, round amber-tinted glasses
+        and a white oversized T-shirt watches the screen. A cramped bedroom home studio at night: grey
+        acoustic foam panels, a purple and teal LED strip light, a matte grey laptop with no logo on a
+        cluttered desk, a big red arcade button wired to it, empty unbranded cans. Photographic cinematic film
+        still, 35mm, fine film grain, gritty late-night hip hop music video, moody purple and teal palette
+        with cyan screen light on the faces, 16:9, no text, lettering or logos anywhere in the image."
+    video:
+      prompt: He types fast on the laptop keyboard. He raps the words "Type a prompt and press the button" in time
+        with the vocal, his lips forming every word clearly, lips closed in the pauses. The woman behind him
+        nods to the beat with her lips closed. No on-screen text, captions or lettering. Handheld camera,
+        slight push-in.
+      negative: missing fingers
+  - id: sc02
+    line: Out comes something out of nothing
+    start: 2.9
+    duration: 3
+    personas: []
+    image:
+      prompt: "Low-angle close-up from just behind the laptop screen, looking up at three people crowding around it,
+        their faces lit bright cyan and magenta by the screen: in the middle a rapper in his late twenties
+        with dark brown skin, short twists bleached blond at the tips, a thin gold chain, an oversized
+        mustard-yellow hoodie and black over-ear headphones around his neck; on the left a stocky man in his
+        thirties with light-brown skin, a full black beard, a black beanie and a red track jacket; on the
+        right a woman in her mid-twenties with long black box braids in a high ponytail, round amber-tinted
+        glasses and a white oversized T-shirt. Small glowing rectangles like tiny video frames and sparks
+        float up out of the laptop between them. A cramped bedroom home studio at night: grey acoustic foam
+        panels, a purple and teal LED strip light, a matte grey laptop with no logo on a cluttered desk, a big
+        red arcade button wired to it, empty unbranded cans. Photographic cinematic film still, 35mm, fine
+        film grain, gritty late-night hip hop music video, moody purple and teal palette with cyan screen
+        light on the faces, 16:9, no text, lettering or logos anywhere in the image."
+    video:
+      prompt: Dozens of small glowing video frames burst out of the laptop and swirl up around their heads like a
+        flock of birds; the three lean back with wide eyes and open-mouthed grins, and the bearded man points
+        up at the frames. Nobody raps or talks. No on-screen text, captions or lettering. Slow push-in from
+        below.
+      lipsync: false
+  - id: sc03
+    line: Counting fingers, checking faces / Fingers crossed it's not just feces
+    start: 5.9
+    duration: 5.3
+    personas: []
+    image:
+      prompt: "Close-up, chest up, of a rapper in his late twenties with dark brown skin, short twists bleached
+        blond at the tips, a thin gold chain, an oversized mustard-yellow hoodie and black over-ear headphones
+        around his neck, looking straight into the camera with a deadpan, sceptical expression and raised
+        eyebrows. He holds both hands up at chest height in front of him, each closed into a tight fist with
+        the palm side facing the camera, all fingers folded in. Behind him, slightly out of focus, the laptop
+        screen faces the camera and shows a glossy AI-generated portrait of a smiling man with a waxy,
+        half-melted face holding up a hand with seven fingers. A cramped bedroom home studio at night: grey
+        acoustic foam panels, a purple and teal LED strip light, a matte grey laptop with no logo on a
+        cluttered desk, a big red arcade button wired to it, empty unbranded cans. Photographic cinematic film
+        still, 35mm, fine film grain, gritty late-night hip hop music video, moody purple and teal palette
+        with cyan screen light on the faces, 16:9, no text, lettering or logos anywhere in the image."
+    video:
+      prompt: "He looks straight into the camera the whole time and never looks away. He starts with both hands
+        raised in closed fists, palms facing the camera. Then he opens his fingers one at a time in a steady
+        count: on his right hand the thumb, then the index finger, middle finger, ring finger and little
+        finger; then the same on his left hand, until both hands are fully open with five spread fingers each.
+        On the last finger he raises his eyebrows at the camera. His fingers never cross and his hands stay in
+        front of his chest. The laptop screen behind him keeps facing the camera. Static camera, slight
+        handheld drift."
+      negative: lip movement, crossed fingers, looking away from the camera, looking down at his hands
+  - id: sc04
+    line: Slop factory, we don't stop / Ten more takes and it's still slop
+    start: 11.2
+    duration: 6.8
+    personas: []
+    image:
+      prompt: "Medium close-up of three rappers side by side behind the laptop, celebrating with their arms in the
+        air: in the middle a rapper in his late twenties with dark brown skin, short twists bleached blond at
+        the tips, a thin gold chain, an oversized mustard-yellow hoodie and black over-ear headphones around
+        his neck; on the left a stocky man in his thirties with light-brown skin, a full black beard, a black
+        beanie and a red track jacket, his hand raised above the big red arcade button; on the right a woman
+        in her mid-twenties with long black box braids in a high ponytail, round amber-tinted glasses and a
+        white oversized T-shirt. A cramped bedroom home studio at night: grey acoustic foam panels, a purple
+        and teal LED strip light, a matte grey laptop with no logo on a cluttered desk, a big red arcade
+        button wired to it, empty unbranded cans. Photographic cinematic film still, 35mm, fine film grain,
+        gritty late-night hip hop music video, moody purple and teal palette with cyan screen light on the
+        faces, 16:9, no text, lettering or logos anywhere in the image."
+    video:
+      prompt: The three bounce to the beat with their arms up; the bearded man hits the big red button again and
+        again, and with every hit more glowing video frames spill out of the laptop and pile up on the desk.
+        All three chant the words "Slop factory, we don't stop, ten more takes and it's still slop" together
+        in time with the vocal, lips forming the words, lips closed in the pauses. When the chant ends they
+        freeze, and the man in the mustard-yellow hoodie shrugs at the camera with his lips closed. No
+        on-screen text, captions or lettering. Slow pull-back.
+      mute_from: 4.8

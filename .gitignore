@@ -1,0 +1,49 @@
+node_modules/
+.chrome-profile/
+.DS_Store
+
+# Your projects and globals (personas, intros/outros) hold personal and client material: they stay on disk and are
+# never committed (copy the folders to move them to another machine). Only the sample project ships.
+projects/*
+!projects/slop-factory/
+projects/slop-factory/edit/*.fcpxml
+projects/slop-factory/edit/*.mov
+projects/slop-factory/input/derived/
+projects/slop-factory/**/_superseded/
+globals/*
+!globals/README.md
+
+# Media stays on disk but out of git (too large), except the sample project's approved takes.
+*.mp4
+*.mov
+*.webm
+*.mp3
+*.wav
+*.flac
+*.m4a
+projects/*/output/**/*.png
+projects/*/output/**/*.jpg
+projects/*/output/**/*.webp
+projects/*/input/**/*.png
+projects/*/input/**/*.jpg
+!projects/slop-factory/output/*/*.png
+!projects/slop-factory/output/*/*.mp4
+!projects/slop-factory/output/*/*.flac
+
+# Secrets
+.env
+.env.*
+!.env.example
+
+# Python venv for scripts/lyrics_overlay.py
+.venv/
+
+# Built dashboard (npm run ui:build)
+web/dist/
+
+# Private agent notes (your machines, hosts, projects): Claude Code loads it next to CLAUDE.md
+CLAUDE.local.md
+__pycache__/
+
+# Your own dependency scan records (see docs/security-scans.md)
+docs/security-scans.local.md

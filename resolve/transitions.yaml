@@ -1,0 +1,150 @@
+# Transition recipes for promo projects: footage ↔ screen recording, DaVinci Resolve FREE edition only.
+# A promo scene's `transition:` names one of these ids: how the scene hands over to the next one.
+# `out` = what the shot BEFORE the transition must contain, `in` = what the shot AFTER it must contain; the Shoot tab
+# shows both on the right shots, so the takes are made with the edit already in mind. `build` = the steps in Resolve.
+# Free/Studio status checked 2026-12-12 (Resolve 21.2 free): Fusion (masks, Transform motion blur, Planar Tracker,
+# CornerPositioner, DropShadow, Directional Blur, Text+) is in the free edition; Magic Mask, Camera Tracker, AI
+# IntelliTrack and the AI tools are Studio-only. A Studio-only effect previews with a watermark in the free edition:
+# if one appears, use the Fusion route given here.
+#
+# 9:16 safe area (TikTok/Reels UI, approximate, on 1080×1920): keep text, faces and insets out of the top ~130 px,
+# the bottom ~400 px (caption + buttons) and the right ~140 px (like/comment/share column).
+
+transitions:
+  - id: cut
+    label: Cut
+    look: A straight cut, ideally on a beat of the music bed or at the end of a spoken phrase.
+    duration: 0
+    out: []
+    in: []
+    build:
+      - Place the clips back to back. Trim to the end of the phrase plus ~4 frames of breath.
+
+  - id: phone-frame
+    label: Screen in a phone frame (opener)
+    look: >-
+      The screen recording plays inside a generic phone (rounded screen, thin dark bezel), slightly tilted and
+      floating on the dark brand background, with a soft shadow and a slow drift; text above or below it.
+    duration: 0
+    out:
+      - "Screen recording: clean status bar (Do Not Disturb, full battery), dark UI, the swipes done a bit slower than real life."
+    in: []
+    build:
+      - "Edit page: put the screen recording on V1, right-click → New Fusion Clip, open it on the Fusion page."
+      - "Background tool: colour #1c1f20, 1080×1920 → the backdrop."
+      - "MediaIn (screen) → Transform (size ~0.72) → Rectangle mask with Corner Radius ~0.12 on the same size → the rounded screen."
+      - "Bezel: a second Rectangle (Corner Radius ~0.13, ~3% bigger), filled #0d0f10 with a 2 px #3a3d42 border (Background masked by Rectangle), merged UNDER the screen. Or use the generated phone-frame.png overlay if present."
+      - "CornerPositioner (or Transform with a small Angle of −6° plus a Perspective node) for the tilt; DropShadow (softness 40, offset 0/−20, alpha 0.5)."
+      - "Drift: keyframe the Transform's Center Y +0.01 and Angle −6° → −4° over the shot (spline: ease in/out)."
+      - "Text+ for the line (Poppins Bold, white; the key word in mauve #c9a9bd), animated with Write On or a 6-frame Y slide."
+      - "Hand-over: if the next transition is swipe-match, keep the last swipe direction (card leaving to the right)."
+
+  - id: door-portal
+    label: Door portal, tripod (the doorway becomes the app)
+    look: >-
+      You open the door; the opening fills with the app; the camera pushes through the doorway until the app is full
+      screen. A doorway is ~0.45 wide-to-high, close to 9:16 (0.56), so it lands almost exactly on the vertical frame.
+    duration: 18
+    out:
+      - "Tripod locked, framing the whole doorway; nothing touches the tripod between takes."
+      - "The door opens AWAY from the camera, into the room; once it's open, step aside out of the doorway and hold 1–2 s."
+      - "Clear contrast between your side and the room behind the door (clearly brighter or darker), so the edge of the opening is crisp to mask."
+      - "Exposure and focus locked (AE/AF lock); the same light for every take."
+      - "Clean plates: 5 s with the door open and 5 s closed, nobody in frame."
+    in:
+      - "Screen recording that starts on the frame you want to land on (e.g. the map), held still for the first ~1 s."
+    build:
+      - "Edit page: the door take on V2 above the screen recording on V1, overlapping by ~1 s from the frame the door is fully open. Select both → right-click → New Fusion Clip."
+      - "Fusion: MediaIn (door) → Polygon mask drawn on the inner edge of the open doorway (Invert ON, Soft Edge 0.001) → Merge over MediaIn (screen). The opening is now a hole that shows the app."
+      - "Screen layer: Transform it so its width matches the doorway's width and it is centred in the opening (the overflow above/below is hidden by the hole)."
+      - "Reveal: keyframe the Polygon's Level 0 → 1 over 4 frames, or the screen Merge Blend 0 → 1 (it lights up in the doorway)."
+      - "Push: a Transform AFTER the merge, Pivot and Center on the doorway centre; Size 1 → the value that makes the doorway fill the frame (≈ 1920 / doorway height in px), over 10–14 frames, ease in (accelerating). Motion Blur ON (Quality 4, Shutter Angle 180)."
+      - "Matching: with the screen's width = the doorway's width, the end of the push leaves the screen at 100%. Check it on the last frame against the full-screen V1 clip, then cut back to V1 there."
+      - "Sound: a short whoosh under the push (Fairlight Sound Library, a free download from Blackmagic: search 'whoosh'). Duck the music bed by ~4 dB for the move."
+      - "Fallback (no mask work): a door-wipe. Put the camera close to the hinge side, so the door leaf sweeps past the lens as it opens, and cut on the frame where the leaf covers the lens."
+
+  - id: door-walkin
+    label: Door walk-in, handheld (through the dark doorway into the app)
+    look: >-
+      You open the door and step aside; the camera walks straight into the doorway until the darker inside fills the
+      frame, and the app lights up out of that darkness (a quick zoom-in with a whoosh). The handheld version of the
+      door portal: no mask or tracking needed, because the cut hides on the dark frame.
+    duration: 10
+    out:
+      - "The door opens AWAY from the camera (inwards); the lights inside are OFF, so the doorway is clearly darker than outside."
+      - "Camera operator: rear camera 1× (not the selfie camera), 4K 30 fps, Standard stabilisation (Action mode crops too much); start ~3 m from the door, framing the whole door and a little wall, at your eye height."
+      - "Hold still while you say the line; on 'Vezi ce-am pregătit' you turn, push the door open and step aside out of the doorway."
+      - "Then the operator walks slowly and straight into the open doorway (elbows tucked, phone in both hands, small steps) until the dark inside fills the whole frame; keep walking 1 s more."
+      - "Lock exposure and focus on your face BEFORE the take (long-press → AE/AF lock), so the phone doesn't brighten the dark doorway as it fills the frame."
+      - "Sound: your own phone in your shirt pocket recording Voice Memos (mic up), plus one clap in view at the start to sync."
+      - "Do 3–4 takes; one extra with the walk-in only (no line), as a spare."
+    in:
+      - "Screen recording that starts on the frame you want to land on (e.g. the map), held still for the first ~1 s."
+    build:
+      - "Cut the door take on the first frame where the dark doorway fills the whole frame (speed the walk up 1.5–2× with a speed ramp first if it drags: right-click → Retime Controls)."
+      - "Incoming screen recording: first 6 frames, keyframe Inspector Zoom 1.25 → 1.0 and Opacity 0 → 100 % over a black track below (it grows out of the darkness). For motion blur, do the zoom in Fusion with a Transform (Motion Blur ON)."
+      - "Optional glow: a Fusion Glow on the incoming first frames, Gain keyframed 1.5 → 0."
+      - "Sync: Media Pool → select the camera clip and the Voice Memo → right-click → Auto Sync Audio → Based on Waveform (free); use the pocket recording as the voice."
+      - "Sound: a whoosh under the last 8 frames of the walk-in, peaking on the cut (Fairlight Sound Library, a free download)."
+      - "Upgrade (optional): the full portal on handheld footage: Fusion Planar Tracker on the door frame → Planar Transform on the Polygon mask of the opening, then the door-portal steps."
+
+  - id: swipe-match
+    label: Swipe match (hand or card swipe carries into the next shot)
+    look: >-
+      Motion carries over the cut: a card swiped off-screen to the right, or your hand swiping across the lens, and
+      the next shot slides in the same direction with motion blur. Fast: 6–8 frames.
+    duration: 8
+    out:
+      - "On camera: end the take with one fast, flat hand swipe across the lens, close to it (30–40 cm), in the agreed direction (right → left unless the script says otherwise). Don't stop the take on the swipe; hold 1 s after."
+      - "Screen recording: make the last swipe decisive (a fast flick), so the card leaves the screen in one or two frames."
+    in:
+      - "Start the action straight away (no dead frames), so the slide-in lands on something moving."
+    build:
+      - "Cut on the frame where the hand (or card) covers most of the frame."
+      - "Edit page → Effects → Video Transitions → Motion → Push (or Slide), 6–8 frames, direction = the swipe direction, Ease In & Out."
+      - "Motion blur: select both clips → New Fusion Clip → add Directional Blur (Type Linear, Angle 0°, Length keyframed 0 → 0.15 → 0 across the transition). Or use a Fusion Transform with Motion Blur ON to animate the Push yourself."
+      - "Sound: a short swish synced to the hand or card."
+
+  - id: zoom-punch
+    label: Zoom punch (on the beat)
+    look: A quick punch-in on the outgoing shot and a settle-out on the incoming one, cut on a beat, with motion blur.
+    duration: 8
+    out:
+      - "Leave a little room around the subject (the punch-in crops ~25%); 4K footage keeps the quality."
+    in: []
+    build:
+      - "Find the beat in the music bed (Edit page: waveform, or set markers with M while playing)."
+      - "Outgoing clip, last 4 frames: Inspector → Transform → Zoom 1.0 → 1.3 (keyframes, ease in)."
+      - "Incoming clip, first 4 frames: Zoom 1.3 → 1.0 (ease out). Cut exactly on the beat."
+      - "Motion blur (free route): do the zoom in Fusion instead (Transform with Motion Blur ON), since the Resolve FX Motion Blur may be Studio-only."
+
+  - id: pip
+    label: Picture in picture (you over the app)
+    look: >-
+      The screen recording fills the frame; your camera take sits in a rounded square inset (≈ 40% of the width,
+      lower left, inside the safe area) with a soft shadow and a thin mauve border, popping in at the start.
+    duration: 6
+    out:
+      - "Inset take (seated works well): head and shoulders centred with generous room on every side (it's cropped to a square); look into the lens."
+      - "Same mic as the rest; pause for one beat before and after the line."
+      - "Background slightly darker than your face and not white (the white shirt must stay readable at inset size)."
+    in: []
+    build:
+      - "V1: the screen recording, the full frame. V2: the camera take, synced by its audio (the sound comes from the camera take)."
+      - "Option A, Resolve 21: Effects → Resolve FX Transform → Picture in Picture on V2 (size, position, rounded corners, border, shadow). If it shows a watermark, it's Studio-only in this build: use option B."
+      - "Option B, Fusion (free): on V2, New Fusion Clip → MediaIn → Transform (scale and position into the lower-left safe area) → Rectangle mask on a Merge (Corner Radius ~0.18, square), then DropShadow; border = a slightly larger Rectangle filled #c9a9bd under it."
+      - "Pop-in: keyframe the inset's size 0 → 1.05 → 1.0 over 6 frames (overshoot), and reverse it at the end."
+      - "Save it as a Fusion macro (right-click the nodes → Macro → Create Macro) or a Power Bin clip, and reuse it on every pip scene."
+
+  - id: hand-wipe
+    label: Hand wipe (the palm covers the lens)
+    look: Your palm comes flat towards the lens until the frame goes dark; the next shot (the end card) emerges from that darkness.
+    duration: 6
+    out:
+      - "Camera fixed (tripod or stand; this works with the selfie camera too). On the last word, bring an open palm flat towards the lens until it fully covers it (the frame goes dark); hold 1 s."
+      - "Keep focus locked on your face (AE/AF lock), so the camera doesn't refocus on the hand early."
+    in: []
+    build:
+      - "Cut on the first fully covered (darkest) frame."
+      - "Incoming: fade up from black over 4–6 frames (Edit page: Dip to Color Dissolve, black, or a keyframed Opacity), or a Push in the direction the hand came from."
+      - "Sound: a soft thump or whoosh on the cover frame; let the music bed hit its last accent on the end card."

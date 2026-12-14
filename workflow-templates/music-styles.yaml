@@ -1,0 +1,64 @@
+# Music style presets for the dashboard's lyrics tab (Music section). Picking one fills in project.yaml →
+# music.tags / bpm / keyscale / timesignature; everything stays editable afterwards.
+#
+# Personal presets: add the same shape to globals/music-styles.yaml (gitignored). A key that exists in both
+# files is taken from globals/.
+#
+# Tags are ACE-Step captions: genre, instruments, vocal type, mood, production. ACE reads them literally, so
+# name sounds rather than artists (no artist or song names: they don't help and the project may go public).
+# keyscale / timesignature must be values the ACE text encoder accepts ("C major" … "B minor"; 2, 3, 4, 6).
+
+pop:
+  label: Pop
+  description: Bright modern radio pop with a big sing-along chorus.
+  bpm: 118
+  keyscale: C major
+  timesignature: 4
+  tags: >-
+    catchy modern radio pop, polished production, bright synth chords, punchy drums, warm clean bass,
+    clear confident female lead vocal, layered backing vocals, big sing-along chorus, upbeat, uplifting,
+    memorable hook
+
+rock:
+  label: Rock
+  description: Driving guitar rock with live drums and a gritty lead.
+  bpm: 140
+  keyscale: E minor
+  timesignature: 4
+  tags: >-
+    energetic modern rock, distorted electric guitars, driving power chords, live acoustic drum kit, crash
+    cymbals, overdriven electric bass, gritty powerful male lead vocal, gang vocals on the chorus, short
+    guitar solo, raw, anthemic
+
+electro:
+  label: Electro
+  description: Electro-pop / electro house with sidechained bass and a drop.
+  bpm: 126
+  keyscale: A minor
+  timesignature: 4
+  tags: >-
+    electro-pop, electro house, four-on-the-floor kick, sidechained synth bass, bright sawtooth lead,
+    arpeggiated synths, vocoder vocal chops, crisp claps, build-up and drop, clear female lead vocal,
+    futuristic, energetic
+
+country:
+  label: Country
+  description: Modern country with acoustic guitar, pedal steel and fiddle.
+  bpm: 100
+  keyscale: G major
+  timesignature: 4
+  tags: >-
+    modern country, acoustic guitar strumming, twangy electric guitar, pedal steel guitar, fiddle, banjo
+    picking, steady backbeat drums, warm male lead vocal with a light Southern drawl, harmony vocals,
+    storytelling, heartfelt, sing-along chorus
+
+rap:
+  label: Rap
+  description: Hip hop with hard drums, 808 bass and a confident flow.
+  bpm: 90
+  keyscale: F minor
+  timesignature: 4
+  tags: >-
+    hip hop, rap, hard-hitting boom-bap drums, deep 808 bass, crisp hi-hats, dark piano loop, vinyl
+    crackle, confident rhythmic male rap vocal, clear flow, punchy ad-libs, catchy chanted hook,
+    head-nodding groove

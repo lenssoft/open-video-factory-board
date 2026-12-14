@@ -1,0 +1,256 @@
+{
+ "note": "s/e = seconds on the song; edit and re-run render",
+ "lines": [
+  {
+   "scene": "sc01",
+   "text": "Type a prompt and press the button",
+   "win": [
+    0.0,
+    2.9
+   ],
+   "words": [
+    {
+     "t": "Type",
+     "s": 0.0,
+     "e": 0.257,
+     "fuzzy": true
+    },
+    {
+     "t": "a",
+     "s": 0.257,
+     "e": 0.321,
+     "fuzzy": true
+    },
+    {
+     "t": "prompt",
+     "s": 0.321,
+     "e": 0.706,
+     "fuzzy": true
+    },
+    {
+     "t": "and",
+     "s": 0.706,
+     "e": 0.899,
+     "fuzzy": true
+    },
+    {
+     "t": "press",
+     "s": 0.899,
+     "e": 1.22,
+     "fuzzy": true
+    },
+    {
+     "t": "the",
+     "s": 1.22,
+     "e": 1.46
+    },
+    {
+     "t": "button",
+     "s": 1.46,
+     "e": 2.9,
+     "fuzzy": true
+    }
+   ]
+  },
+  {
+   "scene": "sc02",
+   "text": "Out comes something out of nothing",
+   "win": [
+    2.9,
+    5.9
+   ],
+   "words": [
+    {
+     "t": "Out",
+     "s": 3.1,
+     "e": 3.24
+    },
+    {
+     "t": "comes",
+     "s": 3.24,
+     "e": 3.62
+    },
+    {
+     "t": "something",
+     "s": 3.62,
+     "e": 4.16,
+     "fuzzy": true
+    },
+    {
+     "t": "out",
+     "s": 4.4,
+     "e": 4.62
+    },
+    {
+     "t": "of",
+     "s": 4.62,
+     "e": 4.94
+    },
+    {
+     "t": "nothing",
+     "s": 4.94,
+     "e": 5.612,
+     "fuzzy": true
+    }
+   ]
+  },
+  {
+   "scene": "sc03",
+   "text": "Counting fingers, checking faces",
+   "win": [
+    5.9,
+    8.55
+   ],
+   "words": [
+    {
+     "t": "Counting",
+     "s": 5.612,
+     "e": 6.38,
+     "fuzzy": true
+    },
+    {
+     "t": "fingers,",
+     "s": 6.48,
+     "e": 6.76
+    },
+    {
+     "t": "checking",
+     "s": 7.1,
+     "e": 7.36,
+     "fuzzy": true
+    },
+    {
+     "t": "faces",
+     "s": 7.54,
+     "e": 7.92
+    }
+   ]
+  },
+  {
+   "scene": "sc03",
+   "text": "Fingers crossed it's not just feces",
+   "win": [
+    8.55,
+    11.2
+   ],
+   "words": [
+    {
+     "t": "Fingers",
+     "s": 8.68,
+     "e": 8.9,
+     "fuzzy": true
+    },
+    {
+     "t": "crossed",
+     "s": 8.9,
+     "e": 9.3
+    },
+    {
+     "t": "it's",
+     "s": 9.3,
+     "e": 9.72
+    },
+    {
+     "t": "not",
+     "s": 9.72,
+     "e": 9.9
+    },
+    {
+     "t": "just",
+     "s": 9.9,
+     "e": 10.24
+    },
+    {
+     "t": "feces",
+     "s": 10.24,
+     "e": 10.973,
+     "fuzzy": true
+    }
+   ]
+  },
+  {
+   "scene": "sc04",
+   "text": "Slop factory, we don't stop",
+   "win": [
+    11.2,
+    14.6
+   ],
+   "words": [
+    {
+     "t": "Slop",
+     "s": 10.973,
+     "e": 11.56,
+     "fuzzy": true
+    },
+    {
+     "t": "factory,",
+     "s": 11.56,
+     "e": 11.96
+    },
+    {
+     "t": "we",
+     "s": 12.36,
+     "e": 12.46
+    },
+    {
+     "t": "don't",
+     "s": 12.46,
+     "e": 12.9
+    },
+    {
+     "t": "stop",
+     "s": 12.9,
+     "e": 13.18
+    }
+   ]
+  },
+  {
+   "scene": "sc04",
+   "text": "Ten more takes and it's still slop",
+   "win": [
+    14.6,
+    18.0
+   ],
+   "words": [
+    {
+     "t": "Ten",
+     "s": 13.68,
+     "e": 14.02,
+     "fuzzy": true
+    },
+    {
+     "t": "more",
+     "s": 14.02,
+     "e": 14.14
+    },
+    {
+     "t": "takes",
+     "s": 14.14,
+     "e": 14.52,
+     "fuzzy": true
+    },
+    {
+     "t": "and",
+     "s": 14.52,
+     "e": 14.88
+    },
+    {
+     "t": "it's",
+     "s": 14.88,
+     "e": 15.24
+    },
+    {
+     "t": "still",
+     "s": 15.24,
+     "e": 15.4
+    },
+    {
+     "t": "slop",
+     "s": 15.4,
+     "e": 15.86,
+     "fuzzy": true
+    }
+   ]
+  }
+ ]
+}

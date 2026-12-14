@@ -1,0 +1,243 @@
+# Maps named parameters to [nodeId, widgetIndex] slots in each ComfyUI UI-format workflow.
+# A parameter can list several slots; all get the same value.
+# `label` / `description` are optional and shown in the dashboard. Every `kind: music` entry can be picked as a
+# project's music workflow (project.yaml → music.template). A music workflow needs at least `lyrics`, `tags`,
+# `seed` and `prefix` slots; settings it doesn't map (bpm, steps, vocals_prefix …) are skipped with a warning.
+# One with a `reference` slot is a cover (audio-to-audio) workflow and needs music.reference.
+# For subgraph instances, widgetIndex follows the subgraph's widget inputs in order.
+# After editing a template JSON in ComfyUI, run `npm run templates:check` and fix any shifted indices.
+
+# Comfy-Org ACE-Step 1.5 turbo all-in-one checkpoint (models/checkpoints/ace_step_1.5_turbo_aio.safetensors).
+# Preferred music template; FLAC output. Seed comes from PrimitiveNode 102, duration from PrimitiveNode 99.
+ace-step-aio:
+  file: ace-step-aio.json
+  kind: music
+  label: ACE-Step 1.5 turbo (all-in-one)
+  description: Preferred. One checkpoint, FLAC output, vocal stem.
+  params:
+    tags:          [[94, 0]]
+    lyrics:        [[94, 1]]
+    seed:          [[102, 0], [94, 2], [3, 0]]
+    seed_control:  [[102, 1], [94, 3], [3, 1]]   # always forced to "fixed"
+    bpm:           [[94, 4]]
+    duration:      [[99, 0], [98, 0], [94, 5]]
+    timesignature: [[94, 6]]
+    language:      [[94, 7]]
+    keyscale:      [[94, 8]]
+    prefix:        [[106, 0]]
+    steps:         [[3, 2]]     # KSampler; turbo default 8
+    sampler:       [[3, 4]]     # euler (default) | sa_solver | res_multistep | …
+    scheduler:     [[3, 5]]     # simple (default) | linear_quadratic | …
+    shift:         [[78, 0]]    # ModelSamplingAuraFlow; default 3
+    vocals_prefix: [[202, 0]]   # Mel-Band RoFormer vocal stem (FLAC) → <base>_vocals_*.flac
+
+ace-step-music:
+  file: ace-step-music.json
+  kind: music
+  label: ACE-Step 1.5 XL turbo
+  description: Split UNet/CLIP/VAE loaders, MP3 output, vocal stem. Its own text encoder, so a different arrangement per seed.
+  params:
+    tags:          [[94, 0]]
+    lyrics:        [[94, 1]]
+    seed:          [[109, 0], [94, 2], [3, 0]]
+    seed_control:  [[109, 1], [94, 3], [3, 1]]   # always forced to "fixed"
+    bpm:           [[94, 4]]
+    duration:      [[99, 0], [98, 0], [94, 5]]
+    timesignature: [[94, 6]]
+    language:      [[94, 7]]
+    keyscale:      [[94, 8]]
+    prefix:        [[111, 0]]
+    steps:         [[3, 2]]     # KSampler; turbo default 8
+    sampler:       [[3, 4]]     # euler (default) | sa_solver | res_multistep | …
+    scheduler:     [[3, 5]]     # simple (default) | linear_quadratic | …
+    shift:         [[78, 0]]    # ModelSamplingAuraFlow; default 3
+    cfg:           [[3, 3]]     # KSampler CFG; 1 for turbo (no CFG), ~5–7 for the XL sft/base models
+    unet:          [[104, 0]]   # UNETLoader: acestep_v1.5_xl_turbo_bf16 (default) | acestep_v1.5_xl_sft_bf16 | acestep_v1.5_xl_base_bf16
+    vocals_prefix: [[202, 0]]   # Mel-Band RoFormer vocal stem (FLAC) → <base>_vocals_*.flac
+
+z-image-turbo:
+  file: z-image-turbo.json
+  kind: image
+  params:
+    prompt: [[57, 0]]
+    width:  [[57, 1]]
+    height: [[57, 2]]
+    seed:   [[57, 3]]
+    steps:  [[57, 4]]
+    prefix: [[9, 0]]
+
+qwen-image-single:
+  file: qwen-image-single.json
+  kind: image
+  params:
+    use_size: [[459, 8]]   # true → EmptyLatentImage(width,height); false → latent follows reference image aspect
+    prompt:   [[459, 1]]
+    negative: [[459, 5]]
+    width:    [[459, 9]]
+    height:   [[459, 10]]
+    seed:     [[459, 13]]
+    image1:   [[470, 0]]
+    prefix:   [[461, 0]]
+
+qwen-image-dual:
+  file: qwen-image-dual.json
+  kind: image
+  params:
+    use_size: [[459, 8]]   # true → EmptyLatentImage(width,height); false → latent follows reference image aspect
+    prompt:   [[459, 1]]
+    negative: [[459, 5]]
+    width:    [[459, 9]]
+    height:   [[459, 10]]
+    seed:     [[459, 13]]
+    image1:   [[470, 0]]
+    image2:   [[503, 0]]
+    prefix:   [[461, 0]]
+
+ltx25-a2v:
+  file: ltx25-a2v.json
+  kind: video
+  params:
+    prompt:      [[5508, 0]]
+    negative:    [[5509, 0]]
+    image:       [[2004, 0]]
+    audio:       [[5600, 0]]
+    audio_start: [[5601, 0]]
+    duration:    [[5512, 0]]
+    fps:         [[5511, 0]]
+    width:       [[5514, 2]]   # stage-1 size; stage 2 upscales x2
+    height:      [[5514, 3]]
+    seed:        [[5516, 0], [5517, 4]]
+    sampler:     [[5516, 2], [5517, 2]]   # stage-1 / stage-2 sampler_name (template: euler_ancestral / euler)
+    prefix:      [[4852, 0]]
+
+ltx25-i2v:
+  file: ltx25-i2v.json
+  kind: video
+  params:
+    prompt:   [[398, 0]]
+    duration: [[398, 2]]
+    seed:     [[398, 5]]
+    fps:      [[398, 6]]
+    width:    [[398, 3]]   # FINAL size: the subgraph halves it for stage 1 and upscales x2 (template: 1280×720)
+    height:   [[398, 4]]
+    image:    [[395, 0]]
+    prefix:   [[75, 0]]
+
+# Built from ace-step-music.json: LoadAudio(112) → VAEEncodeAudio(113) → KSampler latent (audio-to-audio cover).
+ace-step-cover:
+  file: ace-step-cover.json
+  kind: music
+  label: ACE-Step 1.5 XL cover (audio-to-audio)
+  description: Re-sings the reference recording (music.reference in input/) with these lyrics and tags; denoise sweeps across takes.
+  params:
+    tags:          [[94, 0]]
+    lyrics:        [[94, 1]]
+    seed:          [[109, 0], [94, 2], [3, 0]]
+    seed_control:  [[109, 1], [94, 3], [3, 1]]
+    bpm:           [[94, 4]]
+    duration:      [[99, 0], [98, 0], [94, 5]]
+    timesignature: [[94, 6]]
+    language:      [[94, 7]]
+    keyscale:      [[94, 8]]
+    audio_codes:   [[94, 9]]   # LM-generated audio codes; false keeps the reference melody's structure
+    reference:     [[112, 0]]
+    denoise:       [[3, 6]]
+    prefix:        [[111, 0]]
+    steps:         [[3, 2]]     # KSampler; turbo default 8
+    sampler:       [[3, 4]]     # euler (default) | sa_solver | res_multistep | …
+    scheduler:     [[3, 5]]     # simple (default) | linear_quadratic | …
+    shift:         [[78, 0]]    # ModelSamplingAuraFlow; default 3
+    cfg:           [[3, 3]]     # KSampler CFG; 1 for turbo (no CFG), ~5–7 for the XL sft/base models
+    unet:          [[104, 0]]   # UNETLoader: acestep_v1.5_xl_turbo_bf16 (default) | acestep_v1.5_xl_sft_bf16 | acestep_v1.5_xl_base_bf16
+    vocals_prefix: [[202, 0]]   # Mel-Band RoFormer vocal stem (FLAC) → <base>_vocals_*.flac
+
+# Backing mode, generated from ace-step-cover.json by scripts/make-backing-template.mjs (re-run it after the cover changes).
+ace-step-backing:
+  file: ace-step-backing.json
+  kind: music
+  label: ACE-Step 1.5 XL backing (your voice + generated band)
+  description: Covers the reference recording (your own singing in input/), drops the cover's vocals and mixes its instruments under your voice. Use the reference at its own pitch.
+  params:
+    tags:          [[94, 0]]
+    lyrics:        [[94, 1]]
+    seed:          [[109, 0], [94, 2], [3, 0]]
+    seed_control:  [[109, 1], [94, 3], [3, 1]]
+    bpm:           [[94, 4]]
+    duration:      [[99, 0], [98, 0], [94, 5]]
+    timesignature: [[94, 6]]
+    language:      [[94, 7]]
+    keyscale:      [[94, 8]]
+    audio_codes:   [[94, 9]]   # LM-generated audio codes; false keeps the reference melody's structure
+    reference:     [[112, 0]]
+    denoise:       [[3, 6]]
+    prefix:        [[111, 0]]
+    steps:         [[3, 2]]     # KSampler; turbo default 8
+    sampler:       [[3, 4]]     # euler (default) | sa_solver | res_multistep | …
+    scheduler:     [[3, 5]]     # simple (default) | linear_quadratic | …
+    shift:         [[78, 0]]    # ModelSamplingAuraFlow; default 3
+    cfg:           [[3, 3]]     # KSampler CFG; 1 for turbo (no CFG), ~5–7 for the XL sft/base models
+    unet:          [[104, 0]]   # UNETLoader: acestep_v1.5_xl_turbo_bf16 (default) | acestep_v1.5_xl_sft_bf16 | acestep_v1.5_xl_base_bf16
+    vocals_prefix: [[202, 0]]   # vocal stem = the reference itself (your voice) → <base>_vocals_*.flac
+    instruments_prefix: [[203, 0]]  # the cover's instruments (FLAC) → <base>_instruments_*.flac
+    voice_gain:    [[210, 0]]   # dB on your voice in the mix (default 0)
+    backing_gain:  [[211, 0]]   # dB on the band in the mix (default -8)
+
+# Revoice mode, generated with the backing template by scripts/make-backing-template.mjs.
+ace-step-revoice:
+  file: ace-step-revoice.json
+  kind: music
+  label: ACE-Step 1.5 XL revoice (new voice + a chosen band)
+  description: Covers the reference recording with a new singing voice, drops the cover's own band and mixes the voice over music.band (the instruments stem of a backing take). Use the reference at its own pitch.
+  params:
+    tags:          [[94, 0]]
+    lyrics:        [[94, 1]]
+    seed:          [[109, 0], [94, 2], [3, 0]]
+    seed_control:  [[109, 1], [94, 3], [3, 1]]
+    bpm:           [[94, 4]]
+    duration:      [[99, 0], [98, 0], [94, 5]]
+    timesignature: [[94, 6]]
+    language:      [[94, 7]]
+    keyscale:      [[94, 8]]
+    audio_codes:   [[94, 9]]   # LM-generated audio codes; false keeps the reference melody's structure
+    reference:     [[112, 0]]
+    denoise:       [[3, 6]]
+    prefix:        [[111, 0]]
+    steps:         [[3, 2]]     # KSampler; turbo default 8
+    sampler:       [[3, 4]]     # euler (default) | sa_solver | res_multistep | …
+    scheduler:     [[3, 5]]     # simple (default) | linear_quadratic | …
+    shift:         [[78, 0]]    # ModelSamplingAuraFlow; default 3
+    cfg:           [[3, 3]]     # KSampler CFG; 1 for turbo (no CFG), ~5–7 for the XL sft/base models
+    unet:          [[104, 0]]   # UNETLoader: acestep_v1.5_xl_turbo_bf16 (default) | acestep_v1.5_xl_sft_bf16 | acestep_v1.5_xl_base_bf16
+    vocals_prefix: [[202, 0]]   # vocal stem = the cover's new voice → <base>_vocals_*.flac
+    instruments_prefix: [[203, 0]]  # the chosen band (FLAC) → <base>_instruments_*.flac
+    band:          [[213, 0]]   # LoadAudio: music.band, staged by the build
+    voice_gain:    [[210, 0]]   # dB on the new voice in the mix (default 0)
+    backing_gain:  [[211, 0]]   # dB on the band in the mix (default -8)
+
+# FLUX.2 [klein] 4B distilled (Apache 2.0, commercial OK): reference-image editing for persona keyframes.
+# Derived from ComfyUI's official image_flux2_klein_image_edit_4b_distilled template (scratch derive script, see
+# docs/security-scans.md 2026-11-27): one subgraph instance kept, output size made a widget instead of the reference
+# image's size, inner RandomNoise fixed. Nodes 66/62 and 113/102 live inside the subgraph definitions.
+# Prompts refer to the references as "image 1" / "image 2". cfg 1, 4 steps, euler; no negative prompt.
+flux2-klein-single:
+  file: flux2-klein-single.json
+  kind: image
+  params:
+    prompt: [[75, 3]]
+    seed:   [[75, 4]]
+    width:  [[66, 0], [62, 1]]    # EmptyFlux2LatentImage, Flux2Scheduler
+    height: [[66, 1], [62, 2]]
+    image1: [[76, 0]]
+    prefix: [[9, 0]]
+
+flux2-klein-dual:
+  file: flux2-klein-dual.json
+  kind: image
+  params:
+    prompt: [[92, 3]]
+    seed:   [[92, 4]]
+    width:  [[113, 0], [102, 1]]
+    height: [[113, 1], [102, 2]]
+    image1: [[76, 0]]
+    image2: [[81, 0]]
+    prefix: [[94, 0]]
