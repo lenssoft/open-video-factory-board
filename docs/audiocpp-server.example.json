@@ -1,0 +1,37 @@
+{
+  "host": "127.0.0.1",
+  "port": 8090,
+  "backend": "cuda",
+  "threads": 8,
+  "ui": false,
+  "lazy_load": true,
+  "max_loaded_models": 1,
+  "idle_unload_ms": 600000,
+  "busy_timeout_ms": 900000,
+  "cancel_on_disconnect": true,
+  "max_request_body_bytes": 268435456,
+  "models": [
+    {
+      "id": "ace-step-turbo",
+      "family": "ace_step",
+      "path": "models/ACE-Step1.5-GGUF/turbo/ace-step-1.5-turbo-bf16.gguf",
+      "task": "gen",
+      "mode": "offline"
+    },
+    {
+      "id": "mel-band-roformer",
+      "family": "mel_band_roformer",
+      "path": "models/Mel-Band-RoFormer-GGUF/mel-band-roformer-f16.gguf",
+      "task": "sep",
+      "mode": "offline"
+    },
+    {
+      "id": "moss-tts-local",
+      "family": "moss_tts_local",
+      "path": "models/MOSS-TTS-Local-v1.5-GGUF/moss-tts-local-v1.5-q8_0.gguf",
+      "task": "clon",
+      "mode": "offline",
+      "session_options": { "moss_tts_local.weight_type": "native" }
+    }
+  ]
+}

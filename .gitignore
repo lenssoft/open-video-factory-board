@@ -9,6 +9,7 @@ projects/*
 projects/slop-factory/edit/*.fcpxml
 projects/slop-factory/edit/*.mov
 projects/slop-factory/input/derived/
+projects/slop-factory/takes/
 projects/slop-factory/**/_superseded/
 globals/*
 !globals/README.md

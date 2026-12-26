@@ -51,7 +51,7 @@ const stems = computed(() => Object.entries(props.asset.stems || {})
         <span class="mono dim ellipsis">s{{ asset.seed }}</span>
       </button>
       <template v-if="!asset.approved">
-        <button type="button" class="btn sm ghost icon" :aria-label="`Delete ${asset.name}`" title="Delete from the ComfyUI share" @click="emit('delete')"><Icon name="trash" :size="14" /></button>
+        <button type="button" class="btn sm ghost icon" :aria-label="`Delete ${asset.name}`" title="Delete this take" @click="emit('delete')"><Icon name="trash" :size="14" /></button>
         <button type="button" class="btn sm ok" @click="emit('approve')">Approve</button>
       </template>
       <span v-else class="lock" title="Approved files can't be deleted"><Icon name="lock" :size="14" /></span>

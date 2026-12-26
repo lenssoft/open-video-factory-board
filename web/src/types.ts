@@ -11,7 +11,8 @@ export interface Asset {
   variant: number;
   seed: string;
   name: string;
-  rel: string; // path relative to ComfyUI output/
+  rel: string; // path relative to ComfyUI output/ (local takes use the same form)
+  local: boolean; // kept on this machine (audio.cpp), not on the ComfyUI share
   media: 'image' | 'audio' | 'video';
   mtime: number;
   size: number;
@@ -132,9 +133,13 @@ export interface Clip { name: string; url: string; mtime: number; size: number; 
 export interface Clips { intros: Clip[]; outros: Clip[]; optedOut: { intros: string[]; outros: string[] } }
 
 export interface TemplateSlot { node: number; widget: number; title: string | null; ok: boolean; value: string | null }
-export interface TemplateParam { name: string; comment: string | null; slots: TemplateSlot[]; ok: boolean }
+export type Backend = 'comfyui' | 'audiocpp';
+// ComfyUI templates map a param to widget slots, audio.cpp ones to a request `field`.
+export interface TemplateParam { name: string; comment: string | null; slots: TemplateSlot[]; ok: boolean; field?: string }
 export interface Template {
   name: string;
+  backend: Backend;
+  model?: string;
   file: string;
   kind: string;
   intro: string | null;
@@ -165,7 +170,7 @@ export interface Settings { base: string; workflow: string; template?: string; b
 export interface EditFolder { files: { name: string; dir: boolean; size: number | null; mtime: number }[]; timeline: string | null }
 
 // ---- live ----
-export interface Status { share: boolean | null; comfy: boolean | null }
+export interface Status { share: boolean | null; comfy: boolean | null; audiocpp: boolean | null } // audiocpp null: no AUDIOCPP_URL
 
 export interface QueueItem {
   promptId: string;
@@ -213,7 +218,8 @@ export type SceneState = 'approved' | 'leftover' | 'pending' | 'rendering' | 'mi
 
 // ---- music settings (lib/music.js) ----
 export interface MusicStyle { key: string; label: string; description: string; tags: string; bpm: number | null; keyscale: string | null; timesignature: number | null; source: 'toolkit' | 'personal' }
-export interface MusicTemplateInfo { name: string; label: string; description: string; needsReference: boolean; params: string[] }
+export interface MusicTemplateInfo { name: string; backend: Backend; label: string; description: string; needsReference: boolean; params: string[] }
 export interface MusicOptions { styles: MusicStyle[]; templates: MusicTemplateInfo[]; keyscales: string[]; languages: string[]; timesignatures: number[] }
 export interface MusicSettings { template: string | null; tags: string; bpm: number | null; keyscale: string | null; timesignature: number | null; language: string | null; duration: number | null; variants: number | null }
-export interface MusicStatus { settings: MusicSettings; model: string | null; reference: string | null; source: string | null; elevenlabs: { item: string; takes: string[]; variants: number | null } | null; effectiveTemplate: string | null; templateFrom: string | null; error: string | null }
+export interface ClipSet { item: string; takes: string[]; variants: number | null }
+export interface MusicStatus { settings: MusicSettings; model: string | null; reference: string | null; source: string | null; elevenlabs: ClipSet | null; voice: ClipSet | null; backend: Backend | null; effectiveTemplate: string | null; templateFrom: string | null; error: string | null }

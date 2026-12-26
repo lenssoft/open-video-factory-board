@@ -1,7 +1,9 @@
-// Step 6: load built workflows into ComfyUI (Playwright-controlled Chromium) and press Run for each.
+// Step 6: load built workflows into ComfyUI (Playwright-controlled Chromium) and press Run for each. Request records of
+// the audio.cpp server (<baseName>.audiocpp.json) are sent there instead; that part always waits until the takes are made.
 //
 //   npm run queue -- <project> <kind> [--scene sc03] [--all] [--no-wait] [--keep-open] [--front] [--load-only]
 //   npm run queue -- _globals persona <persona-slug>
+//   npm run queue -- <project> music --backend audiocpp|comfyui   (only what runs there; default both)
 //   npm run queue -- --file path/to/workflow.json [...more files]
 //
 // By default only workflows not queued before are sent (tracked in workflows/<kind>/queued.jsonl).
@@ -13,7 +15,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { GLOBALS, config, projectDir, personaDir, parseArgs, run } from '../lib/config.js';
-import { parseName } from '../lib/naming.js';
+import { isAudiocppRecord, isComfyWorkflow, parseName } from '../lib/naming.js';
+import { runRecords } from '../lib/audiocpp.js';
 import { comfyPage, closeActiveWorkflow } from '../lib/browser.js';
 
 function queuedLog(dir) {
@@ -34,7 +37,7 @@ function selectFiles(pos, opts) {
   const want = opts.scene || (slug === GLOBALS ? item : undefined);
   const { seen } = queuedLog(dir);
   return fs.readdirSync(dir)
-    .filter((f) => f.endsWith('.json') && !f.endsWith('.elevenlabs.json') && !f.endsWith('.postfx.json') && parseName(f))
+    .filter((f) => isComfyWorkflow(f) || isAudiocppRecord(f))
     .filter((f) => !want || parseName(f).item === want)
     .filter((f) => opts.all || !seen.has(f))
     .sort()
@@ -60,11 +63,7 @@ function outputsOf(h) {
   return out;
 }
 
-run(async () => {
-  const { pos, opts } = parseArgs();
-  const files = selectFiles(pos, opts);
-  if (!files.length) { console.log('Nothing new to queue (use --all to re-queue, or build a new run).'); return; }
-
+async function queueComfy(files, opts) {
   const { browser, page } = await comfyPage();
   if (opts['load-only']) {
     for (const file of files) {
@@ -106,4 +105,21 @@ run(async () => {
     for (const o of outputsOf(h)) console.log(`      ${o}`);
   }
   console.log(`Review at http://localhost:${config.previewPort}`);
+}
+
+run(async () => {
+  const { pos, opts } = parseArgs();
+  if (opts.backend && !['comfyui', 'audiocpp'].includes(opts.backend)) throw new Error('--backend must be comfyui or audiocpp');
+  const files = selectFiles(pos, opts).filter((f) => !opts.backend || (opts.backend === 'audiocpp') === isAudiocppRecord(path.basename(f)));
+  if (!files.length) { console.log('Nothing new to queue (use --all to re-queue, or build a new run).'); return; }
+  const requests = files.filter((f) => isAudiocppRecord(path.basename(f)));
+  const workflows = files.filter((f) => !requests.includes(f));
+  if (workflows.length) await queueComfy(workflows, opts);
+  if (opts['load-only']) {
+    if (requests.length) console.log(`${requests.length} audio.cpp request(s) not sent: --load-only is for ComfyUI workflows`);
+    return;
+  }
+  await runRecords(requests, {
+    onDone: (file) => queuedLog(path.dirname(file)).add({ file: path.basename(file), prompt_id: null, backend: 'audiocpp', at: new Date().toISOString() }),
+  });
 });

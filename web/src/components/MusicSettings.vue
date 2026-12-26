@@ -18,6 +18,7 @@ const saving = ref(false);
 const generating = ref(false);
 const changedOnDisk = ref(false);
 const queuedCount = ref<number | null>(null);
+const queuedVerb = ref('Queued');
 
 type Form = Omit<MusicSettings, 'template'> & { template: string };
 const form = reactive<Form>({ template: '', tags: '', bpm: null, keyscale: null, timesignature: null, language: null, duration: null, variants: null });
@@ -90,22 +91,25 @@ async function saveClicked() { if (await save()) toast('Music settings saved'); 
 
 const musicJob = computed(() => Object.values(live.jobs).find((j) => j.project === props.slug && j.label.startsWith('Music')) || null);
 const busy = computed(() => saving.value || generating.value || !!musicJob.value);
+const onAudiocpp = computed(() => selectedTemplate.value?.backend === 'audiocpp');
 const elevenSource = computed(() => status.value?.source === 'elevenlabs');
 const blocked = computed(() => {
   if (elevenSource.value) return null; // the server makes the ElevenLabs takes instead of ACE ones
   if (props.lyricsDirty) return 'Save and approve your lyrics edits first';
   if (!props.lyricsApproved) return 'Approve the lyrics first';
   if (!selectedTemplate.value) return 'Pick a music workflow';
+  if (onAudiocpp.value && live.status.audiocpp === null) return 'Set AUDIOCPP_URL in .env to use the audio.cpp server';
+  if (onAudiocpp.value && !live.status.audiocpp) return 'The audio.cpp server is offline: start it on the GPU server';
   if (selectedTemplate.value.needsReference && !status.value?.reference) return 'This cover workflow needs music.reference';
   if (!norm(form.tags)) return 'Add style tags';
   return null;
 });
 const hint = computed(() => {
-  if (busy.value && !saving.value) return 'Building and queueing…';
+  if (busy.value && !saving.value) return onAudiocpp.value ? 'Making the takes on the audio.cpp server…' : 'Building and queueing…';
   if (blocked.value) return blocked.value;
   if (elevenSource.value) return 'This project\'s music comes from ElevenLabs: makes its takes (music.elevenlabs) through the API';
   const n = form.variants || 5;
-  return `${dirty.value ? 'Saves these settings, then builds' : 'Builds'} ${n} take${n === 1 ? '' : 's'} with ${selectedTemplate.value?.label} and queues them on ComfyUI`;
+  return `${dirty.value ? 'Saves these settings, then builds' : 'Builds'} ${n} take${n === 1 ? '' : 's'} with ${selectedTemplate.value?.label} and ${onAudiocpp.value ? 'makes them on the audio.cpp server' : 'queues them on ComfyUI'}`;
 });
 // Extra ElevenLabs clips beside an ACE song (music.elevenlabs with its own item, e.g. a voice-over CTA).
 const ttsBusy = ref(false);
@@ -120,6 +124,19 @@ async function generateClips() {
   } catch (e) { error.value = errorText(e); }
   finally { ttsBusy.value = false; }
 }
+// Cloned voice clips (music.voice) on the audio.cpp server.
+const voiceBusy = ref(false);
+const voiceJob = computed(() => Object.values(live.jobs).find((j) => j.project === props.slug && j.label.startsWith('Voice')) || null);
+const voiceClips = computed(() => (status.value?.voice?.takes.length ? status.value.voice : null));
+async function generateVoice() {
+  voiceBusy.value = true;
+  error.value = null;
+  try {
+    const r = await post<{ log: string }>(`/api/projects/${props.slug}/voice`, {});
+    toast(`Voice clips made for "${voiceClips.value?.item}"`, { detail: r.log });
+  } catch (e) { error.value = errorText(e); }
+  finally { voiceBusy.value = false; }
+}
 
 async function generate() {
   if (!(await save())) return;
@@ -127,9 +144,11 @@ async function generate() {
   error.value = null;
   queuedCount.value = null;
   try {
-    const r = await post<{ count: number; log: string }>(`/api/projects/${props.slug}/music/generate`, {});
-    queuedCount.value = r.count;
-    toast(`Queued ${r.count} music take${r.count === 1 ? '' : 's'}`, { detail: r.log });
+    const r = await post<{ count?: number; made?: number; log: string }>(`/api/projects/${props.slug}/music/generate`, {});
+    const n = r.count ?? r.made ?? null;
+    queuedCount.value = n;
+    queuedVerb.value = r.made ? 'Made' : 'Queued';
+    toast(n ? `${queuedVerb.value} ${n} music take${n === 1 ? '' : 's'}` : 'Music takes made', { detail: r.log });
   } catch (e) { error.value = errorText(e); }
   finally { generating.value = false; }
 }
@@ -190,7 +209,7 @@ async function generate() {
           {{ t.label }}{{ t.needsReference && !status.reference ? ' (needs music.reference)' : '' }}
         </option>
       </select>
-      <span class="tiny dim">{{ templateNote }} Template <span class="mono">{{ form.template }}</span>. To offer another workflow, add a <span class="mono">kind: music</span> entry to workflow-templates/templates.yaml.</span>
+      <span class="tiny dim">{{ templateNote }} Template <span class="mono">{{ form.template }}</span>. To offer another workflow, add a <span class="mono">kind: music</span> entry to workflow-templates/templates.yaml (ComfyUI) or audiocpp.yaml.</span>
     </label>
 
     <p v-if="error" class="error-box pre small">{{ error }}</p>
@@ -199,12 +218,17 @@ async function generate() {
       <button type="button" class="btn solid" :disabled="busy || !!blocked" @click="generate"><Icon name="music" :size="14" /> Generate music</button>
       <span class="tiny dim">{{ hint }}</span>
       <span class="grow"></span>
-      <RouterLink v-if="queuedCount" class="small" :to="`/p/${slug}/music`">Queued {{ queuedCount }} take{{ queuedCount === 1 ? '' : 's' }}: review them in Music <Icon name="chevron" :size="12" /></RouterLink>
+      <RouterLink v-if="queuedCount" class="small" :to="`/p/${slug}/music`">{{ queuedVerb }} {{ queuedCount }} take{{ queuedCount === 1 ? '' : 's' }}: review them in Music <Icon name="chevron" :size="12" /></RouterLink>
     </div>
 
     <div v-if="extraClips" class="row wrap clips">
       <button type="button" class="btn" :disabled="ttsBusy || !!ttsJob" @click="generateClips"><Icon name="mic" :size="14" /> {{ ttsJob ? 'Making clips…' : 'Generate voice clips' }}</button>
       <span class="tiny dim">ElevenLabs item <span class="mono">{{ extraClips.item }}</span>: {{ extraClips.takes.join(', ') }}{{ extraClips.variants ? ` × ${extraClips.variants}` : '' }}. Paid API calls; review them in Music.</span>
+    </div>
+
+    <div v-if="voiceClips" class="row wrap clips">
+      <button type="button" class="btn" :disabled="voiceBusy || !!voiceJob || !live.status.audiocpp" @click="generateVoice"><Icon name="mic" :size="14" /> {{ voiceJob ? 'Making clips…' : 'Generate cloned voice' }}</button>
+      <span class="tiny dim">Item <span class="mono">{{ voiceClips.item }}</span>: {{ voiceClips.takes.join(', ') }} × {{ voiceClips.variants || 2 }}, spoken in the voice of your recording by the audio.cpp server{{ live.status.audiocpp ? '. Review them in Music.' : ', which is offline.' }}</span>
     </div>
   </section>
   <p v-else-if="error" class="error-box pre small">{{ error }}</p>

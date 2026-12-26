@@ -78,8 +78,8 @@ async function generate() {
   try {
     const body = variants.value === '' ? {} : { variants: variants.value };
     if (props.kind === 'music') {
-      const r = await post<{ count?: number; log: string }>(`/api/projects/${props.project}/music/generate`, body);
-      toast(r.count ? `Queued ${r.count} music take${r.count === 1 ? '' : 's'}` : 'Music takes made', { detail: r.log });
+      const r = await post<{ count?: number; made?: number; log: string }>(`/api/projects/${props.project}/music/generate`, body);
+      toast(r.count ? `Queued ${r.count} music take${r.count === 1 ? '' : 's'}` : r.made ? `Made ${r.made} music take${r.made === 1 ? '' : 's'}` : 'Music takes made', { detail: r.log });
     } else {
       const r = await post<{ built: string[]; failed: { scene: string; error: string }[]; count: number; log: string }>(
         `/api/projects/${props.project}/generate`, { kind: props.kind, scenes: ready.value, ...body });

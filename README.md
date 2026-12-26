@@ -1,7 +1,8 @@
 # Open Video Factory Board
 
 Open Video Factory Board is a local dashboard and a set of scripts for producing AI videos, mostly music videos, with
-[ComfyUI](https://github.com/comfyanonymous/ComfyUI) doing the generation. You write a brief and lyrics, generate a song,
+[ComfyUI](https://github.com/comfyanonymous/ComfyUI) doing the generation (music and cloned voice can also run on an
+[audio.cpp](https://github.com/0xShug0/audio.cpp) server). You write a brief and lyrics, generate a song,
 split it into scenes, generate a keyframe image and a video clip per scene, review and approve every result in a web
 dashboard, and export a timeline to DaVinci Resolve with a kinetic lyrics overlay. Every generated file has a versioned name
 that traces back to the exact ComfyUI workflow that made it.
@@ -44,6 +45,9 @@ Two machines (or one):
   parameters such as prompt, seed and duration to node widgets). `queue` opens a Playwright-controlled Chromium window on
   ComfyUI's web UI, loads the workflow with `app.loadGraphData`, starts it with `app.queuePrompt` and polls `/history/<id>`.
   That window has to be able to open on a desktop session.
+- Music workflows named "(audio.cpp)" don't use ComfyUI: `build` writes a request file and `queue` sends it to the audio.cpp
+  server at `AUDIOCPP_URL`. The audio comes back in the response and is stored on your computer, in
+  `projects/<name>/takes/`; nothing is written on the server or the share.
 - Files are named `<project>_<kind>_<item>_r<NN>_v<N>_s<seed>`, so a file on disk tells you its project, step, scene, run,
   variant and seed. Approving a take copies it into `projects/<name>/output/`; later steps only use approved files.
 
@@ -60,13 +64,14 @@ Two machines (or one):
 | Python 3.10+ (optional) | Only for the lyrics overlay, vocal post-processing and promo placeholder images. Packages are in `scripts/lyrics-requirements.txt` (faster-whisper, av, pillow, pyyaml; `vocal_dry.py` also uses numpy, which faster-whisper brings in) |
 | ffmpeg and ffprobe (optional) | Only for promo-project timelines (`lib/promo-timeline.js`) |
 | DaVinci Resolve (optional) | The free edition is enough for the final cut. `scripts/resolve_import.py` can import the timeline into a running Resolve (External scripting set to Local) |
+| audio.cpp server (optional) | For music without ComfyUI and for cloned voice clips, see below |
 | ElevenLabs API key (optional) | Only for voice-over clips and ElevenLabs music beds. Paid. |
 
 macOS-specific parts, found with a search of the code:
 
 | Where | What it uses |
 |-------|--------------|
-| `lib/audio.js`, `lib/pitch.js` | `afinfo` and `afconvert`: song length, trimming a song to a scene's audio, reading the cover reference. These are on the main music-video path (`build music` with a reference, `build video`). |
+| `lib/audio.js`, `lib/pitch.js` | `afinfo` and `afconvert`: song length, trimming a song to a scene's audio, reading the cover reference, WAV/FLAC conversion for audio.cpp. These are on the main music-video path (`build music` with a reference, `build video`). |
 | `scripts/vocal_dry.py`, `scripts/lyrics_overlay.py` | `afinfo` / `afconvert`; the overlay also uses the macOS font Avenir Next |
 | `scripts/timeline.js` | `mdls` (Spotlight) for clip size and length, with a built-in MP4 header fallback |
 | `lib/project.js` | `/usr/bin/trash` to delete a project (it goes to the Trash first) |
@@ -162,6 +167,40 @@ clips with lip sync) cover the sample project's path. Following the project's ow
 did not download from a vendor you trust (see `docs/security-scans.md` for a checklist; keep your own records in the gitignored
 `docs/security-scans.local.md`).
 
+### audio.cpp server (optional)
+
+[audio.cpp](https://github.com/0xShug0/audio.cpp) runs the same ACE-Step 1.5 turbo model without ComfyUI, plus Mel-Band
+RoFormer for the vocal stem and MOSS-TTS for cloned voice. It can run next to ComfyUI on the GPU server, but not at the same
+time on a 16 GB card: each model needs most of the memory.
+
+1. Build `audiocpp_server` for your GPU (its README) and download these files from
+   [audio-cpp/audio.cpp-gguf](https://huggingface.co/audio-cpp/audio.cpp-gguf) into its `models/` folder:
+
+   | File | Used for | Peak memory (measured on a 16 GB card) |
+   |------|----------|-------------|
+   | `ace-step-1.5-turbo-bf16.gguf` | music, covers | 12.6 GB |
+   | `mel-band-roformer-f16.gguf` | vocal stem | 1.8 GB |
+   | `moss-tts-local-v1.5-q8_0.gguf` | cloned voice | 14.7 GB |
+
+2. Copy `docs/audiocpp-server.example.json` next to them and adjust the paths. Keep the model ids: `audiocpp.yaml` refers
+   to them. MOSS needs `weight_type: native`, otherwise it runs out of memory on 16 GB.
+3. Start it with `audiocpp_server --config <file> --no-ui`, set `AUDIOCPP_URL` in `.env` and restart the dashboard. The
+   sidebar shows **audio.cpp online**.
+
+**The server has no login.** Anyone who can reach the port can use it. When it runs on another machine:
+
+- Set `host` to that machine's LAN address, not `0.0.0.0`, so it doesn't listen on VPN or container interfaces.
+- Let only your own computers in, by fixed IP address. With ufw, on a server that denies incoming connections by default
+  (`sudo ufw status verbose` must say `Status: active` and `Default: deny (incoming)`):
+
+  ```bash
+  sudo ufw allow from <your-computer-ip> to any port 8090 proto tcp
+  ```
+
+- Don't forward the port on your router, and don't turn on `--ui-management` (it can install and delete models).
+
+Not available on audio.cpp: the XL, backing and revoice workflows, and post-processing a take with `vocal_dry.py`.
+
 ## Setup
 
 Run these on the machine that will host the dashboard. They are safe to repeat.
@@ -192,7 +231,8 @@ Run these on the machine that will host the dashboard. They are safe to repeat.
    | `COMFY_URL` | ComfyUI's web UI and API, e.g. `http://gpu-server.local:8188` | `http://127.0.0.1:8188` |
    | `COMFY_SHARE` | local path of the ComfyUI folder that holds `input/` and `output/` | `/Volumes/ComfyUI` |
    | `COMFY_OUTPUT_SUBDIR` | subfolder of `output/` for this tool's renders | `vs` |
-   | `PREVIEW_PORT` | dashboard port (bound to 0.0.0.0, no authentication) | `4321` |
+   | `AUDIOCPP_URL` | optional, audio.cpp server, e.g. `http://gpu-server.local:8090` | empty (not used) |
+   | `PREVIEW_PORT` | dashboard port (127.0.0.1 only, no authentication) | `4321` |
    | `CHROME_DEBUG_PORT` | DevTools port of the automation window | `9222` |
    | `ELEVENLABS_API_KEY` | optional, ElevenLabs voice and music | empty |
 
@@ -267,6 +307,8 @@ Run these on the machine that will host the dashboard. They are safe to repeat.
 |---------|---------------|
 | `ComfyUI SMB share not mounted at …` | The folder isn't at `COMFY_SHARE`, or `output/` isn't in it. Mount it, or point `COMFY_SHARE` at the folder that contains `input/` and `output/`. |
 | Sidebar says **ComfyUI offline** | `COMFY_URL` is wrong, ComfyUI isn't running, or the firewall blocks port 8188. Test it with `curl "$COMFY_URL/system_stats"` from this machine. ComfyUI must listen on the LAN (`--listen`) when it runs on another machine. |
+| Sidebar says **audio.cpp offline** | The server isn't running, `AUDIOCPP_URL` is wrong, or the firewall doesn't let this machine in. Test it with `curl "$AUDIOCPP_URL/health"`. The line is missing altogether when `AUDIOCPP_URL` isn't set. |
+| audio.cpp reports a failed allocation or runs out of memory | Something else holds the GPU's memory. Stop ComfyUI (or an LLM server) first; ACE-Step and MOSS-TTS each need most of a 16 GB card. |
 | Red nodes in the Chromium window | A custom node pack is missing (MelBandRoFormer for the music templates, ComfyUI-LTXVideo for `ltx25-a2v`), or ComfyUI is too old for a core node. Install or update, then restart ComfyUI and reload. |
 | A model selector shows an empty or unknown file | The model file isn't in the folder named in the table above, or has a different name. Rename or re-download. |
 | `EADDRINUSE` on startup | The dashboard port is taken. Set `PREVIEW_PORT` in `.env`, or stop the other process (`lsof -i :4321`). |
@@ -281,7 +323,9 @@ Create a project with `npm run new-project -- <slug>` (add `--type promo` for a 
 Then work through the tabs in order; the pipeline bar at the top of a project shows where it stands.
 
 1. **Lyrics**: edit and approve the lyrics. The Music section on the same tab sets a style preset, tags, BPM, key, length
-   and number of takes, then **Generate music** builds and queues the takes.
+   and number of takes, then **Generate music** builds and queues the takes. **Music workflow** decides where they are made:
+   ComfyUI, or the audio.cpp server for the entries marked "(audio.cpp)". With a `music.voice` block in `project.yaml`,
+   **Generate cloned voice** makes the voice clips (`scripts/voice.js` describes the block).
 2. **Music**: listen to the takes, approve one. The approved take's vocal stem is used for lip sync.
 3. **Script**: scenes cut on the lyric lines: start, duration, personas, an image prompt and a video prompt per scene. Approve
    the script. A scene can reuse another scene's clip (for repeated choruses) or turn lip sync off.
@@ -349,6 +393,8 @@ Check each model's licence yourself before using output commercially. The toolki
   are not used here.
 - **ACE-Step 1.5** and **LTX-2.5**: read their current licence terms on Hugging Face and in their repositories. LTX-2.5's
   repository is gated and has its own terms. Z-Image-Turbo and the Mel-Band RoFormer weights: check too.
+- **MOSS-TTS Local v1.5** (audio.cpp, cloned voice): Apache 2.0. Only clone a voice with its owner's permission, and check
+  whether your platform wants AI-generated voices labelled.
 - **ElevenLabs** (optional): a paid service with its own terms; the toolkit only calls it when you set `music.source:
   elevenlabs` or run the voice and music-bed scripts.
 - **Generated media embeds the ComfyUI workflow** (prompts, seeds, model names, and anything typed into a widget) in its

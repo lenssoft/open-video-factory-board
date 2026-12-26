@@ -36,7 +36,7 @@ const pick = (name: string) => router.replace({ name: 'templates', params: { nam
       <div class="stack grow">
         <span class="crumbs">Library</span>
         <h1>Workflow templates</h1>
-        <span class="muted">ComfyUI UI-format graphs in <span class="mono">workflow-templates/</span>, with every slot <span class="mono">build</span> writes into (<span class="mono">templates.yaml</span>).</span>
+        <span class="muted">ComfyUI UI-format graphs in <span class="mono">workflow-templates/</span>, with every slot <span class="mono">build</span> writes into (<span class="mono">templates.yaml</span>), and the audio.cpp requests (<span class="mono">audiocpp.yaml</span>).</span>
       </div>
       <span v-if="templates.length" class="tag" :class="allOk ? 'ok' : 'danger'">
         <Icon :name="allOk ? 'check' : 'x'" :size="12" :stroke="3" /> {{ allOk ? 'All slots resolve' : `${brokenSlots} slot(s) missing` }}
@@ -67,6 +67,7 @@ const pick = (name: string) => router.replace({ name: 'templates', params: { nam
         <div class="row wrap">
           <h2 class="mono">{{ current.name }}</h2>
           <span class="tag accent">{{ current.kind }}</span>
+          <span v-if="current.backend === 'audiocpp'" class="tag plain">audio.cpp</span>
           <span v-if="current.error" class="tag danger">{{ current.error }}</span>
         </div>
         <p v-if="current.intro" class="muted intro">{{ current.intro }}</p>
@@ -74,12 +75,21 @@ const pick = (name: string) => router.replace({ name: 'templates', params: { nam
         <div class="facts">
           <div class="card fact"><span class="tiny dim">File</span><span class="mono small ellipsis">{{ current.file }}</span></div>
           <div class="card fact"><span class="tiny dim">Mapped params</span><strong>{{ current.params.length }}</strong></div>
-          <div class="card fact"><span class="tiny dim">Nodes</span><strong>{{ current.nodes ?? '—' }}</strong><span class="tiny dim">{{ current.subgraphs }} subgraph{{ current.subgraphs === 1 ? '' : 's' }}</span></div>
+          <div v-if="current.backend === 'audiocpp'" class="card fact"><span class="tiny dim">Server models</span><span class="mono small">{{ current.model }}</span></div>
+          <div v-else class="card fact"><span class="tiny dim">Nodes</span><strong>{{ current.nodes ?? '—' }}</strong><span class="tiny dim">{{ current.subgraphs }} subgraph{{ current.subgraphs === 1 ? '' : 's' }}</span></div>
           <div class="card fact"><span class="tiny dim">Size · saved</span><span class="small">{{ fmtBytes(current.size) }} · {{ dateTime(current.mtime) }}</span></div>
         </div>
 
-        <h3>Slot map</h3>
-        <div class="card scroll-x">
+        <h3>{{ current.backend === 'audiocpp' ? 'Request map' : 'Slot map' }}</h3>
+        <div v-if="current.backend === 'audiocpp'" class="card scroll-x">
+          <table class="table">
+            <thead><tr><th>Param</th><th>Request field</th><th>Note</th></tr></thead>
+            <tbody>
+              <tr v-for="p in current.params" :key="p.name"><td class="mono">{{ p.name }}</td><td class="mono slot">{{ p.field }}</td><td class="small muted">{{ p.comment }}</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div v-else class="card scroll-x">
           <table class="table">
             <thead><tr><th>Param</th><th>Slot [node, widget]</th><th>Node</th><th>Value in template</th><th>Note</th></tr></thead>
             <tbody>
