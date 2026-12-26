@@ -194,7 +194,7 @@ const keysHint = computed(() => (isVideo.value
         </button>
         <a class="btn sm" :href="src" target="_blank" rel="noopener" title="Open the original in a new tab"><Icon name="external" :size="14" /></a>
         <template v-if="asset && !asset.approved">
-          <button type="button" class="btn sm danger" title="Delete from the ComfyUI share (D)" @click="emit('delete', asset)"><Icon name="trash" :size="14" /></button>
+          <button type="button" class="btn sm danger" title="Delete this take (D)" @click="emit('delete', asset)"><Icon name="trash" :size="14" /></button>
           <button type="button" class="btn sm ok solid" title="Approve (A)" @click="emit('approve', asset)"><Icon name="check" :size="14" :stroke="2.6" /> Approve</button>
         </template>
         <button type="button" class="btn sm ghost icon" aria-label="Close (Esc)" @click="emit('close')"><Icon name="x" :size="16" /></button>

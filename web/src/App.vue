@@ -29,7 +29,7 @@ onUnmounted(() => offs.forEach((f) => f()));
     <aside v-if="!bare" class="side-wrap"><Sidebar /></aside>
     <div class="main">
       <div v-if="live.status.share === false" class="banner">
-        The ComfyUI share isn't mounted, so takes can't be listed. Mount the ComfyUI folder and point COMFY_SHARE in .env at it; this page updates by itself.
+        The ComfyUI share isn't mounted, so only takes kept on this machine (audio.cpp) are listed. Mount the ComfyUI folder and point COMFY_SHARE in .env at it; this page updates by itself.
       </div>
       <div v-else-if="live.everConnected && !live.connected" class="banner">Live updates paused, reconnecting to the dashboard server…</div>
       <RouterView />

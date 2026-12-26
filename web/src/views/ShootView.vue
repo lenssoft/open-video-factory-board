@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // Shoot: the shot list of a promo project grouped by setup (each camera location, then screen recordings, then
-// voice-over), with what each take must capture for its transitions, a done checklist shared by every device
-// (projects/<p>/shoot.json) and a teleprompter. /shoot/<slug> is the same page without the sidebar, for the phone.
+// voice-over), with what each take must capture for its transitions, a done checklist
+// (projects/<p>/shoot.json) and a teleprompter. /shoot/<slug> is the same page without the sidebar.
 import { computed, onUnmounted, ref, watch } from 'vue';
 import { useRoute } from 'vue-router';
 import type { PromoScene, PrompterLine, ShootItem, ShootPlan, Transition } from '../types';
@@ -17,14 +17,12 @@ const slug = computed(() => String(route.params.slug));
 const bare = computed(() => !!route.meta.bare);
 const plan = ref<ShootPlan | null>(null);
 const error = ref<string | null>(null);
-const lanUrls = ref<string[]>([]);
 
 async function load() {
   try { plan.value = await api<ShootPlan>(`/api/projects/${slug.value}/shoot`); error.value = null; }
   catch (e) { error.value = errorText(e); }
 }
 watch(slug, load, { immediate: true });
-api<{ lanUrls?: string[] }>('/api/status').then((s) => { lanUrls.value = s.lanUrls || []; }).catch(() => {});
 const off = onLive('project.changed', (m) => {
   if (m.slug === slug.value && m.parts.some((p) => ['shoot', 'spec', 'brief'].includes(p))) load();
 });
@@ -98,10 +96,6 @@ const openPrompter = (key?: string) => { prompt.value = Math.max(0, key ? lines.
 const WHAT: Record<ShootItem['what'], { label: string; icon: string }> = {
   camera: { label: 'Camera', icon: 'camera' }, screen: { label: 'Screen recording', icon: 'phone' }, voice: { label: 'Voice-over', icon: 'mic' },
 };
-const shootUrl = (base: string) => `${base}/shoot/${slug.value}`;
-async function copy(text: string) {
-  try { await navigator.clipboard.writeText(text); toast('Link copied'); } catch { toast(text, { tone: 'info' }); }
-}
 </script>
 
 <template>
@@ -127,17 +121,6 @@ async function copy(text: string) {
         </div>
         <label class="row pick"><input v-model="hideDone" type="checkbox"> hide captured</label>
       </div>
-
-      <details v-if="!bare && lanUrls.length" class="card pad phone">
-        <summary><Icon name="phone" :size="14" /> Open this list on your phone (same Wi-Fi)</summary>
-        <div class="stack">
-          <span v-for="u in lanUrls" :key="u" class="row wrap">
-            <a :href="shootUrl(u)" class="mono small" target="_blank" rel="noopener">{{ shootUrl(u) }}</a>
-            <button type="button" class="btn sm" @click="copy(shootUrl(u))"><Icon name="copy" :size="12" /> Copy</button>
-          </span>
-          <span class="tiny dim">No login: anyone on this network can open it. Ticks you make there show up here live.</span>
-        </div>
-      </details>
 
       <details v-if="plan.brief" class="card pad brief">
         <summary>Brief: the thinking behind the shots</summary>
@@ -196,8 +179,7 @@ async function copy(text: string) {
 .bar-top { position: sticky; top: 0; z-index: 4; background: var(--bg); padding: 8px 0; gap: 10px; }
 .filters { gap: 12px; }
 .pick { color: var(--text-2); font-size: 13px; gap: 6px; cursor: pointer; min-height: 36px; }
-.phone summary, .brief summary { cursor: pointer; font-weight: 600; display: flex; gap: 8px; align-items: center; }
-.phone .stack { margin-top: 10px; gap: 8px; }
+.brief summary { cursor: pointer; font-weight: 600; display: flex; gap: 8px; align-items: center; }
 .brieftext { white-space: pre-wrap; font-family: inherit; font-size: 13px; color: var(--text-2); margin: 10px 0 0; max-height: 60vh; overflow: auto; }
 .group { display: flex; flex-direction: column; gap: 10px; }
 .group h3 { font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 14px 0 0; }

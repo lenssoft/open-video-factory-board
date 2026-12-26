@@ -1,0 +1,68 @@
+# Generators that run on an audio.cpp server (AUDIOCPP_URL) instead of ComfyUI: https://github.com/0xShug0/audio.cpp
+# A `kind: music` entry can be picked as a project's music workflow, next to the ComfyUI ones in templates.yaml.
+#
+#   model    id of the model in the server's JSON config (docs/audiocpp-server.example.json)
+#   request  fixed part of the POST /v1/tasks/run request
+#   params   setting → request field ("options.x" goes into the options map). `invert: true` sends 1 - value.
+#            A music entry needs `lyrics`, `tags` and `seed`; settings it doesn't map are skipped with a note.
+#            One with a `reference` param is a cover and needs music.reference.
+#   vocals   model id that splits the vocal stem off each take (<base>_vocals_*.flac, used for lip sync)
+#
+# Seeds are 32-bit here (ComfyUI's go up to 2^47), so a ComfyUI seed can't be reused.
+
+# The same ACE-Step 1.5 turbo model as ace-step-aio.
+ace-step-audiocpp:
+  kind: music
+  label: ACE-Step 1.5 turbo (audio.cpp)
+  description: Runs on the audio.cpp server, without ComfyUI. FLAC output, vocal stem.
+  model: ace-step-turbo
+  vocals: mel-band-roformer
+  request: { task_route: text2music, options: { shift: 3 } }   # the server's own default shift is 1
+  params:
+    tags: text
+    lyrics: lyrics
+    language: language
+    duration: options.duration_sec
+    seed: options.seed
+    bpm: options.bpm
+    keyscale: options.keyscale
+    timesignature: options.timesignature
+    steps: options.num_inference_steps     # turbo: at most 8
+    shift: options.shift
+    sampler: options.sampler_mode          # euler | heun
+
+# Audio-to-audio cover. The length is the reference's.
+ace-step-audiocpp-cover:
+  kind: music
+  label: ACE-Step 1.5 turbo cover (audio.cpp)
+  description: Re-sings the reference recording (music.reference in input/) with these lyrics and tags on the audio.cpp server; denoise sweeps across takes.
+  model: ace-step-turbo
+  vocals: mel-band-roformer
+  request: { task_route: cover, options: { shift: 3 } }
+  params:
+    tags: text
+    lyrics: lyrics
+    language: language
+    reference: audio
+    denoise: { field: options.cover_noise_strength, invert: true }   # ACE counts from the reference, ComfyUI from noise
+    seed: options.seed
+    bpm: options.bpm
+    keyscale: options.keyscale
+    timesignature: options.timesignature
+    steps: options.num_inference_steps
+    shift: options.shift
+    sampler: options.sampler_mode
+
+# Cloned voice clips (scripts/voice.js, project.yaml → music.voice).
+moss-tts-audiocpp:
+  kind: voice
+  label: MOSS-TTS Local v1.5 (audio.cpp)
+  description: Speaks a line in the voice of a short recording.
+  model: moss-tts-local
+  request: { options: { max_tokens: 400 } }   # about 30 s of speech; also stops a take that starts rambling
+  params:
+    text: text
+    language: language
+    voice: voice_ref
+    seed: options.seed
+    temperature: options.temperature

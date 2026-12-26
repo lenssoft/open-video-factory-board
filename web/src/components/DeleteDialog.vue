@@ -13,6 +13,7 @@ const busy = ref(false);
 const error = ref<string | null>(null);
 const bytes = computed(() => props.assets.reduce((n, a) => n + (a.size || 0), 0));
 const pending = computed(() => props.assets.filter((a) => props.pendingRels.has(a.rel)).length);
+const where = computed(() => (props.assets.every((a) => a.local) ? 'on this machine' : props.assets.some((a) => a.local) ? 'on the ComfyUI share and this machine' : 'on the ComfyUI share'));
 const folder = computed(() => props.assets[0]?.rel.split('/').slice(0, -1).join('/') || '');
 
 interface DeleteResult { deleted: string[]; errors: { rel: string; error: string }[] }
@@ -43,7 +44,7 @@ async function go() {
 <template>
   <Modal :title="assets.length === 1 ? 'Delete this take?' : `Delete ${assets.length} unapproved takes?`" :busy="busy" @close="emit('close')">
     <p class="muted">
-      The files ({{ fmtBytes(bytes) }}) are removed from <span class="mono">{{ folder }}/</span> on the ComfyUI share and can't be recovered.
+      The files ({{ fmtBytes(bytes) }}) are removed from <span class="mono">{{ folder }}/</span> {{ where }} and can't be recovered.
       Approved takes are never touched.
     </p>
     <p v-if="pending" class="notice small">

@@ -44,12 +44,16 @@ onUnmounted(() => document.removeEventListener('keydown', onKey));
       <span>videostudio</span>
     </RouterLink>
 
-    <section class="status" aria-label="ComfyUI status">
+    <section class="status" aria-label="Server status">
       <div class="row">
         <span class="dot" :class="live.status.comfy ? 'ok' : live.status.comfy === false ? 'danger' : 'idle'"></span>
         <strong class="small">{{ live.status.comfy ? 'ComfyUI online' : live.status.comfy === false ? 'ComfyUI offline' : 'ComfyUI …' }}</strong>
         <span class="grow"></span>
         <span v-if="!live.connected" class="tag warn" title="Live updates paused, reconnecting">offline</span>
+      </div>
+      <div v-if="live.status.audiocpp !== null" class="row">
+        <span class="dot" :class="live.status.audiocpp ? 'ok' : 'idle'"></span>
+        <span class="small">{{ live.status.audiocpp ? 'audio.cpp online' : 'audio.cpp offline' }}</span>
       </div>
       <RouterLink to="/queue" class="qline">
         <span>Queue</span>

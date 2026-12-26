@@ -1,19 +1,19 @@
 // Dashboard server: JSON API + media + the Vue SPA (web/dist) + live updates over /ws (server/live.js).
-// Binds to all interfaces for LAN access; no auth — keep it on the local network.
+// Listens on 127.0.0.1 only: there is no auth, so it must not be reachable from other machines.
 import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
 import { execFile } from 'node:child_process';
 import { Readable } from 'node:stream';
 import express from 'express';
-import { GLOBALS, ROOT, config, paths, assertShare, SLUG_RE, readYaml } from '../lib/config.js';
+import { GLOBALS, ROOT, config, paths, SLUG_RE, readYaml } from '../lib/config.js';
 import { KINDS } from '../lib/naming.js';
-import { approve, listGenerated, remove, settingsFor } from '../lib/assets.js';
+import { approve, listGenerated, localTake, remove, settingsFor } from '../lib/assets.js';
+import { assertAudiocpp, loadAudiocppManifest } from '../lib/audiocpp.js';
 import { getLyrics, saveLyrics } from '../lib/lyrics.js';
 import { getScenes, saveScenes } from '../lib/scenes.js';
 import { setArchived, deletePlan, deleteProject } from '../lib/project.js';
 import { getShoot, setShot, transitions } from '../lib/shoot.js';
-import os from 'node:os';
 import { KEYSCALES, LANGUAGES, TIMESIGNATURES, getMusic, loadStyles, musicTemplates, saveMusic } from '../lib/music.js';
 import { activity, clipsOverview, editFolder, personasOverview, projectSummary, projectsOverview, templatesOverview } from '../lib/overview.js';
 import { createLive } from './live.js';
@@ -24,6 +24,13 @@ const live = createLive(server);
 const DIST = path.join(ROOT, 'web', 'dist');
 
 app.use(express.json({ limit: '2mb' }));
+// Takes kept on this machine (audio.cpp) come first.
+app.use('/media/comfy', (req, res, next) => {
+  let file = null;
+  try { file = localTake(decodeURIComponent(req.path)); } catch { /* bad encoding */ }
+  if (!file) return next();
+  res.sendFile(file, { dotfiles: 'allow', headers: { 'cache-control': 'no-cache' } }, (e) => { if (e && !res.headersSent) next(); });
+});
 // Renders are served from ComfyUI's /view (Range requests pass through), not the Mac's SMB mount: the mount can keep
 // serving stale cached pages of a file read while ComfyUI was still writing it (broken videos). The share
 // is the fallback when ComfyUI is unreachable.
@@ -70,10 +77,7 @@ const route = (fn) => async (req, res) => {
 const relProject = (rel) => String(rel).split('/')[1]; // vs/<project>/<kind>/<file>
 
 // ---- status / overview ----
-// LAN addresses of this dashboard, e.g. to open the Shoot page on a phone.
-const lanUrls = () => Object.values(os.networkInterfaces()).flat()
-  .filter((n) => n && n.family === 'IPv4' && !n.internal).map((n) => `http://${n.address}:${config.previewPort}`);
-app.get('/api/status', route(() => ({ ...live.status, comfyUrl: config.comfyUrl, queue: live.queue, lanUrls: lanUrls() })));
+app.get('/api/status', route(() => ({ ...live.status, comfyUrl: config.comfyUrl, queue: live.queue })));
 app.get('/api/transitions', route(() => transitions()));
 app.get('/api/projects', route(() => projectsOverview()));
 app.get('/api/projects/:slug', route((req) => {
@@ -96,7 +100,6 @@ app.get('/api/queue', route(() => ({ queue: live.queue, renders: live.renders })
 // ---- takes ----
 app.get('/api/projects/:slug/assets', route((req) => {
   const slug = checkSlug(req.params.slug, { globals: true });
-  assertShare();
   const scenes = {};
   const spec = path.join(paths.projects, slug, 'project.yaml');
   if (fs.existsSync(spec)) for (const s of readYaml(spec)?.scenes || []) scenes[s.id] = s;
@@ -119,7 +122,7 @@ app.post('/api/delete', route((req) => {
   const deleted = [];
   const errors = [];
   for (const rel of rels) {
-    try { deleted.push(path.relative(paths.comfyOutput, remove(rel))); }
+    try { deleted.push(remove(rel)); }
     catch (e) { errors.push({ rel, error: e.message }); }
   }
   for (const p of new Set(rels.map(relProject))) live.touch(p);
@@ -197,24 +200,46 @@ const COMFY_BUSY = 'Another build is still being queued – try again in a momen
 const intIn = (v, lo, hi) => (v == null || v === '' ? null : Math.max(lo, Math.min(hi, parseInt(v, 10) || lo)));
 const builtCount = (out) => [...String(out).matchAll(/→ (\d+) workflow/g)].reduce((n, m) => n + Number(m[1]), 0);
 
-// Music: build N ACE-Step variants of the approved lyrics (`build <p> music`), then queue them.
+// Music: build N ACE-Step variants of the approved lyrics (`build <p> music`), then queue them on ComfyUI or make them
+// on the audio.cpp server, whichever the project's music workflow runs on.
 // A project with music.source: elevenlabs gets its ElevenLabs takes instead (scripts/tts.js).
-app.post('/api/projects/:slug/music/generate', route((req) => withLock('comfy', COMFY_BUSY, async () => {
+const AUDIOCPP_BUSY = 'The audio.cpp server is still making takes – try again when they are done';
+const AUDIOCPP_MS = 60 * 60_000;
+app.post('/api/projects/:slug/music/generate', route((req) => {
   const slug = checkSlug(req.params.slug);
+  const music = getMusic(slug);
+  const audiocpp = music?.source !== 'elevenlabs' && music?.backend === 'audiocpp';
+  return withLock(audiocpp ? 'audiocpp' : 'comfy', audiocpp ? AUDIOCPP_BUSY : COMFY_BUSY, () => generateMusic(req, slug, music, audiocpp));
+}));
+async function generateMusic(req, slug, music, audiocpp) {
   const n = intIn(req.body?.variants, 1, 10);
-  if (getMusic(slug)?.source === 'elevenlabs') {
+  if (music?.source === 'elevenlabs') {
     return asJob(`ElevenLabs ${slug}`, slug, async () => ({ log: (await runNode(['scripts/tts.js', slug, ...(n ? ['--variants', String(n)] : [])], 600_000)).trim() }));
   }
   const ly = getLyrics(slug);
   if (!ly) throw new Error('project.yaml has no music.lyrics');
   if (!ly.isApproved) throw new Error(ly.approved ? 'Lyrics changed since approval – approve them first' : 'Lyrics are not approved yet – approve them first');
+  if (audiocpp) {
+    const tpl = loadAudiocppManifest()[music.effectiveTemplate];
+    await assertAudiocpp([tpl.model, tpl.vocals]); // before the build, so a stopped server leaves no unsent requests behind
+  }
   return asJob(`Music ${slug}${n ? ` ×${n}` : ''}`, slug, async () => {
     const built = await runNode(['scripts/build.js', slug, 'music', ...(n ? ['--variants', String(n)] : [])]);
-    const queued = await runNode(['scripts/queue.js', slug, 'music', '--no-wait']);
-    live.pokeQueue();
-    return { count: builtCount(built) || n, log: `${built}${queued}`.trim() };
+    const queued = await runNode(['scripts/queue.js', slug, 'music', '--no-wait', '--backend', audiocpp ? 'audiocpp' : 'comfyui'], audiocpp ? AUDIOCPP_MS : undefined);
+    if (audiocpp) live.touch(slug); else live.pokeQueue();
+    return { [audiocpp ? 'made' : 'count']: builtCount(built) || n, log: `${built}${queued}`.trim() };
   });
-})));
+}
+
+// Cloned voice clips (music.voice, scripts/voice.js) on the audio.cpp server.
+app.post('/api/projects/:slug/voice', route((req) => {
+  const slug = checkSlug(req.params.slug);
+  return withLock('audiocpp', AUDIOCPP_BUSY, () => asJob(`Voice ${slug}`, slug, async () => {
+    const out = await runNode(['scripts/voice.js', slug], AUDIOCPP_MS);
+    live.touch(slug);
+    return { log: out.trim() };
+  }));
+}));
 
 // Extra ElevenLabs clips next to an ACE song (music.elevenlabs, e.g. a voice-over CTA): `npm run tts`.
 app.post('/api/projects/:slug/tts', route((req) => {
@@ -384,7 +409,7 @@ app.use((req, res, next) => {
   res.sendFile(index);
 });
 
-server.listen(config.previewPort, '0.0.0.0', () => {
+server.listen(config.previewPort, '127.0.0.1', () => {
   console.log(`dashboard on http://localhost:${config.previewPort}`);
   if (!fs.existsSync(path.join(DIST, 'index.html'))) console.warn('web/dist is missing: run `npm run ui:build` (or `npm run ui:dev` for hot reload on :5173)');
 });

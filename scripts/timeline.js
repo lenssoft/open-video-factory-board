@@ -29,7 +29,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { ROOT, paths, loadProject, projectDir, parseArgs, run } from '../lib/config.js';
-import { requireApproved, approvedFiles, listGenerated } from '../lib/assets.js';
+import { requireApproved, approvedFiles, listGenerated, takeFile } from '../lib/assets.js';
 import { audioSeconds } from '../lib/audio.js';
 import { scenesStatus } from '../lib/scenes.js';
 import { promoTimeline } from '../lib/promo-timeline.js';
@@ -150,7 +150,7 @@ run(() => {
     const dir = path.join(projectDir(slug), 'edit', 'draft');
     fs.mkdirSync(dir, { recursive: true });
     const file = path.join(dir, take.name);
-    if (!fs.existsSync(file)) fs.copyFileSync(path.join(paths.comfyOutput, take.rel), file);
+    if (!fs.existsSync(file)) fs.copyFileSync(takeFile(take.rel), file);
     drafts.push(s.id);
     return { ...s, file, draft: true };
   });

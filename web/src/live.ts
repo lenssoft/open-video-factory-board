@@ -6,7 +6,7 @@ import type { Job, Kind, LiveMessage, LiveOf, LiveType, Queue, QueueItem, Render
 export const live = reactive({
   connected: false,
   everConnected: false,
-  status: { share: null, comfy: null } as Status,
+  status: { share: null, comfy: null, audiocpp: null } as Status,
   queue: { running: [], pending: [] } as Queue,
   renders: [] as RenderEvent[],
   jobs: {} as Record<string, Job>,

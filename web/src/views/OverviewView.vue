@@ -207,7 +207,7 @@ onUnmounted(off);
     </div>
 
     <Modal v-if="plan" :title="`Delete ${planTotal.count} leftover takes?`" :busy="planBusy" @close="plan = null">
-      <p class="muted">{{ fmtBytes(planTotal.bytes) }} is removed from the ComfyUI share. Approved takes, and takes of items without an approved take, are kept.</p>
+      <p class="muted">{{ fmtBytes(planTotal.bytes) }} is removed from the ComfyUI share and this machine. Approved takes, and takes of items without an approved take, are kept.</p>
       <table class="table">
         <thead><tr><th>Project</th><th class="num">Takes</th><th class="num">Size</th></tr></thead>
         <tbody><tr v-for="p in plan" :key="p.slug"><td class="mono">{{ p.slug }}</td><td class="num">{{ p.count }}</td><td class="num">{{ fmtBytes(p.bytes) }}</td></tr></tbody>

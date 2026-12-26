@@ -1,4 +1,5 @@
-// Step 5: turn the approved script (project.yaml / persona.yaml) into ComfyUI workflow JSONs.
+// Step 5: turn the approved script (project.yaml / persona.yaml) into ComfyUI workflow JSONs. A music workflow from
+// audiocpp.yaml gives request records for the audio.cpp server instead (<baseName>.audiocpp.json); `queue` sends both.
 //
 //   npm run build -- <project> music [--item bed]     [--variants 5] [--seed N] [--model aio|xl] [--template <music template>]
 //                    [--steps 8,12] [--sampler euler,sa_solver] [--scheduler simple,linear_quadratic] [--shift 3]
@@ -11,7 +12,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { randomInt } from 'node:crypto';
-import { GLOBALS, loadProject, loadPersona, projectDir, personaDir, parseArgs, paths, run } from '../lib/config.js';
+import { GLOBALS, loadProject, loadPersona, projectDir, personaDir, localTakesDir, parseArgs, paths, run } from '../lib/config.js';
 import { STEMS, baseName, comfyPrefix, nextRun, parseName } from '../lib/naming.js';
 import { loadManifest, renderTemplate } from '../lib/templates.js';
 import { requireApproved, approvedStem, stageInput } from '../lib/assets.js';
@@ -20,22 +21,33 @@ import { pitchShiftWav } from '../lib/pitch.js';
 import { lyricsStatus } from '../lib/lyrics.js';
 import { scenesStatus } from '../lib/scenes.js';
 import { resolveMusicTemplate } from '../lib/music.js';
+import { MAX_SEED, buildRequest, fileRef, loadAudiocppManifest, writeRecord } from '../lib/audiocpp.js';
 
 const DEFAULT_VARIANTS = { music: 5, persona: 4, keyframe: 3, video: 1 }; // video: 1 first, re-roll only weak scenes
 const DEFAULT_NEGATIVE = 'different face, changed clothes, distorted face, extra fingers, text, watermark';
 
 const newSeed = () => randomInt(1, 2 ** 47);
+const newAudiocppSeed = () => randomInt(1, MAX_SEED);
 
 // `sweep` values are arrays cycled across variants (e.g. denoise: [0.5, 0.6, 0.7]).
-function emit({ scopeDir, project, kind, item, template, variants, values, sweep = {}, seed: fixedSeed }) {
+function emit({ scopeDir, project, kind, item, template, backend = 'comfyui', variants, values, sweep = {}, seed: fixedSeed }) {
   const dir = path.join(scopeDir, 'workflows', kind);
   fs.mkdirSync(dir, { recursive: true });
   const runNo = nextRun(dir, project, kind, item);
   const files = [];
   for (let v = 1; v <= variants; v++) {
-    const seed = fixedSeed ?? newSeed();
+    const seed = fixedSeed ?? (backend === 'audiocpp' ? newAudiocppSeed() : newSeed());
     const meta = { project, kind, item, run: runNo, variant: v, seed };
     const swept = Object.fromEntries(Object.entries(sweep).map(([k, arr]) => [k, arr[(v - 1) % arr.length]]));
+    if (Object.keys(swept).length) console.log(`  v${v}: ${JSON.stringify(swept)}`);
+    if (backend === 'audiocpp') {
+      const tpl = loadAudiocppManifest()[template];
+      const settings = { ...values, ...swept };
+      const requests = [buildRequest(tpl, { ...settings, seed })];
+      if (settings.reference) settings.reference = path.basename(settings.reference.file);
+      files.push(writeRecord(dir, { meta, template, tpl, requests, settings }));
+      continue;
+    }
     // ACE templates save stems next to the take: <base>_vocals (and, in backing mode, <base>_instruments).
     const tplParams = loadManifest()[template]?.params || {};
     const stemPrefix = kind === 'music' ? Object.fromEntries(STEMS.filter((st) => tplParams[`${st}_prefix`]).map((st) => [`${st}_prefix`, `${comfyPrefix(meta)}_${st}`])) : {};
@@ -44,7 +56,6 @@ function emit({ scopeDir, project, kind, item, template, variants, values, sweep
     const file = path.join(dir, `${baseName(meta)}.json`);
     fs.writeFileSync(file, JSON.stringify(wf, null, 2));
     files.push(file);
-    if (Object.keys(swept).length) console.log(`  v${v}: ${JSON.stringify(swept)}`);
   }
   console.log(`${kind} "${item}" run r${String(runNo).padStart(2, '0')} [${template}] → ${files.length} workflow(s) in ${path.relative(process.cwd(), dir)}`);
 }
@@ -116,12 +127,13 @@ run(() => {
     const values = {
       tags: m.tags, lyrics: m.lyrics, bpm: m.bpm, duration: m.duration, keyscale: m.keyscale,
       language: m.language, timesignature: m.timesignature != null ? String(m.timesignature) : undefined,
-      seed_control: 'fixed',
     };
     // Workflow: --template | --model | music.template | music.reference (→ ace-step-cover) | music.model | ace-step-aio.
-    // Any `kind: music` entry of templates.yaml works; one with a `reference` slot is a cover workflow.
+    // Any `kind: music` entry of templates.yaml or audiocpp.yaml works; one with a `reference` slot is a cover workflow.
     const tpl = resolveMusicTemplate(m, opts);
     const template = tpl.name;
+    const onAudiocpp = tpl.backend === 'audiocpp';
+    if (!onAudiocpp) values.seed_control = 'fixed';
     let sweep = {};
     if (tpl.needsReference && !m.reference) throw new Error(`${template} is a cover workflow: set music.reference (a recording in input/)`);
     if (m.reference && !tpl.needsReference) console.warn(`note: music.reference is ignored by ${template} (${tpl.from}); it has no reference slot`);
@@ -135,10 +147,16 @@ run(() => {
       if (m.reference_pitch || (m.reference_stretch && m.reference_stretch !== 1)) {
         ref = pitchShiftWav(ref, m.reference_pitch || 0, path.join(scopeDir, 'input', 'derived'), m.reference_stretch || 1);
       }
-      values.reference = stageInput(slug, ref);
-      values.duration = m.duration ?? audioSeconds(ref);
-      if (!values.duration) throw new Error('Could not read reference duration; set music.duration');
-      values.audio_codes = m.audio_codes ?? false;
+      if (onAudiocpp) {
+        // the reference goes along with the request, and the cover is always as long as the reference
+        values.reference = fileRef(ref);
+        delete values.duration;
+      } else {
+        values.reference = stageInput(slug, ref);
+        values.duration = m.duration ?? audioSeconds(ref);
+        if (!values.duration) throw new Error('Could not read reference duration; set music.duration');
+        values.audio_codes = m.audio_codes ?? false;
+      }
       // Revoice mode: music.band is the band to sing over, either a file in input/ or a take's base name, whose
       // <base>_instruments_*.flac stem (e.g. from a backing take) is staged from the share.
       if (tpl.params.includes('band')) {
@@ -147,8 +165,8 @@ run(() => {
         if (!fs.existsSync(band)) {
           const meta = parseName(String(m.band));
           if (!meta) throw new Error(`music.band: no file input/${m.band} and not a take name`);
-          // the share first; then the project's approved copies (also _superseded), in case the share was cleaned up
-          const dirs = [path.join(paths.comfyOutRoot, meta.project, meta.kind), path.join(scopeDir, 'output', meta.kind), path.join(scopeDir, 'output', meta.kind, '_superseded')];
+          // the share and the local takes first; then the project's approved copies (also _superseded), in case those were cleaned up
+          const dirs = [path.join(paths.comfyOutRoot, meta.project, meta.kind), localTakesDir(meta.project, meta.kind), path.join(scopeDir, 'output', meta.kind), path.join(scopeDir, 'output', meta.kind, '_superseded')];
           for (const dir of dirs) {
             const stem = fs.existsSync(dir) && fs.readdirSync(dir).filter((f) => { const p = parseName(f); return p?.stem === 'instruments' && baseName(p) === baseName(meta); }).sort().pop();
             if (stem) { band = path.join(dir, stem); break; }
@@ -174,7 +192,7 @@ run(() => {
     }
     // A custom music workflow may not map every setting: drop (and report) what it has no slot for.
     const has = new Set(tpl.params);
-    for (const k of ['seed', 'prefix', 'lyrics', 'tags']) if (!has.has(k)) throw new Error(`Template ${template} has no "${k}" slot (templates.yaml)`);
+    for (const k of ['seed', 'prefix', 'lyrics', 'tags']) if (!has.has(k)) throw new Error(`Template ${template} has no "${k}" slot (${onAudiocpp ? 'audiocpp.yaml' : 'templates.yaml'})`);
     const skipped = [...Object.keys(values), ...Object.keys(sweep)].filter((k) => values[k] !== undefined || sweep[k]).filter((k) => !has.has(k));
     for (const k of skipped) { delete values[k]; delete sweep[k]; }
     if (skipped.length) console.warn(`note: ${template} has no slot for ${skipped.join(', ')}; using the workflow's own values`);
@@ -182,9 +200,10 @@ run(() => {
     const seedOpt = opts.seed ?? m.seed;
     const seed = seedOpt !== undefined ? Number(seedOpt) : undefined;
     if (seed !== undefined && !(Number.isSafeInteger(seed) && seed > 0)) throw new Error(`Bad --seed: ${seedOpt}`);
+    if (onAudiocpp && seed > MAX_SEED) throw new Error(`Seed ${seed} is too large for audio.cpp (at most ${MAX_SEED}); ComfyUI seeds can't be reused there`);
     const longestSweep = Math.max(0, ...Object.values(sweep).map((a) => a.length));
     emit({
-      scopeDir, project: slug, kind, item, template, sweep, values, seed,
+      scopeDir, project: slug, kind, item, template, backend: tpl.backend, sweep, values, seed,
       variants: Number(opts.variants || (longestSweep > 1 && !tpl.needsReference ? longestSweep : 0) || m.variants || DEFAULT_VARIANTS.music),
     });
     return;

@@ -15,6 +15,7 @@
     "build": "node scripts/build.js",
     "queue": "node scripts/queue.js",
     "tts": "node scripts/tts.js",
+    "voice": "node scripts/voice.js",
     "timeline": "node scripts/timeline.js",
     "approve": "node scripts/approve.js",
     "chrome": "node scripts/chrome.js",

@@ -2,7 +2,7 @@
 //
 // Sources of change and what they emit (server → client, JSON with a `type`):
 //   hello            on connect: share/ComfyUI status, the current queue, recent renders, running jobs
-//   status           share mounted / ComfyUI reachable flipped
+//   status           share mounted / ComfyUI reachable / audio.cpp server reachable flipped (audiocpp: null = not used)
 //   queue            ComfyUI queue changed (polled from /queue; each prompt is matched to its take through the
 //                    Save node's filename_prefix, so no state file is needed)
 //   render           a prompt left the queue: success | error | cancelled, with its outputs and duration
@@ -21,11 +21,13 @@ import { WebSocketServer } from 'ws';
 import { GLOBALS, config, paths } from '../lib/config.js';
 import { parseName } from '../lib/naming.js';
 import { listGenerated, noteOutputs } from '../lib/assets.js';
+import { audiocppHealth } from '../lib/audiocpp.js';
 
 const PREFIX_RE = new RegExp(`^${config.outputSubdir}/([^/]+)/([^/]+)/(.+)$`);
 const POLL_ACTIVE_MS = 2000;
 const POLL_IDLE_MS = 5000;
 const RESCAN_MS = 20_000;
+const POLL_AUDIOCPP_MS = 10_000;
 const RECENT_RENDERS = 40;
 
 // Match a queued API-format prompt to its take through the Save node's filename_prefix (vs/<project>/<kind>/<base>).
@@ -52,7 +54,7 @@ export function createLive(server) {
   const startedAt = new Map(); // promptId -> ms first seen running
   const known = new Map(); // promptId -> description, for prompts seen in the queue
   const jobs = new Map(); // id -> job
-  let status = { share: fs.existsSync(paths.comfyOutput), comfy: null };
+  let status = { share: fs.existsSync(paths.comfyOutput), comfy: null, audiocpp: null };
   let queue = { running: [], pending: [] };
   const renders = [];
 
@@ -68,7 +70,6 @@ export function createLive(server) {
     if (scanning.has(project)) { rescanAgain.add(project); return scanning.get(project); }
     const p = (async () => {
       try {
-        if (!fs.existsSync(paths.comfyOutput)) return;
         const list = await new Promise((resolve, reject) => setImmediate(() => { try { resolve(listGenerated(project)); } catch (e) { reject(e); } }));
         const next = new Map(list.map((a) => [a.rel, JSON.stringify(a)]));
         const prev = snapshots.get(project);
@@ -199,7 +200,7 @@ export function createLive(server) {
     } catch { comfyOk = false; }
 
     if (share !== status.share || comfyOk !== status.comfy) {
-      status = { share, comfy: comfyOk };
+      status = { ...status, share, comfy: comfyOk };
       broadcast({ type: 'status', status });
     }
     const sig = (q) => JSON.stringify([q.running.map((i) => i.promptId), q.pending.map((i) => i.promptId)]);
@@ -208,6 +209,16 @@ export function createLive(server) {
     const active = queue.running.length || queue.pending.length;
     pollTimer = setTimeout(pollQueue, active ? POLL_ACTIVE_MS : POLL_IDLE_MS);
   }
+
+  async function pollAudiocpp() {
+    const audiocpp = await audiocppHealth().then((h) => h.status === 'ok', () => false);
+    if (audiocpp !== status.audiocpp) {
+      status = { ...status, audiocpp };
+      broadcast({ type: 'status', status });
+    }
+    setTimeout(pollAudiocpp, POLL_AUDIOCPP_MS).unref();
+  }
+  if (config.audiocppUrl) pollAudiocpp();
 
   // ---- local files: projects/ and globals/ (APFS, so recursive fs.watch is reliable) ----
   const pendingChanges = new Map(); // slug -> Set<part>
@@ -225,6 +236,7 @@ export function createLive(server) {
     if (top === 'approvals.log' || top === 'output') return { slug, part: 'approved' };
     if (top === 'edit') return { slug, part: 'edit' };
     if (top === 'workflows') return { slug, part: 'workflows' };
+    if (top === 'takes') return { slug, part: 'takes' };
     if (top === 'brief.md') return { slug, part: 'brief' };
     if (top === 'shoot.json') return { slug, part: 'shoot' };
     return null;
@@ -235,7 +247,7 @@ export function createLive(server) {
     for (const [slug, set] of pendingChanges) {
       const parts = [...set];
       broadcast({ type: 'project.changed', slug, parts });
-      if (parts.includes('approved') || parts.includes('personas')) touch(slug);
+      if (['approved', 'personas', 'takes'].some((p) => parts.includes(p))) touch(slug);
       if (slug !== GLOBALS) changed.push(slug);
     }
     pendingChanges.clear();
