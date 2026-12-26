@@ -3,7 +3,7 @@
 
   python3 scripts/lyrics_overlay.py transcribe <project>   # Whisper word timings of the vocal stem → edit/lyrics-whisper.json
   python3 scripts/lyrics_overlay.py align <project>        # scene lines + timings → edit/lyrics.json (hand-editable)
-  python3 scripts/lyrics_overlay.py onsets <project>       # instead of transcribe+align, for non-English: lines + syllable onsets of the vocal stem → edit/lyrics.json
+  python3 scripts/lyrics_overlay.py onsets <project>       # instead of transcribe+align, for non-English singing: lines + syllable onsets of the vocal stem → edit/lyrics.json
   python3 scripts/lyrics_overlay.py render <project>       # edit/lyrics.json → edit/<project>-lyrics.mov (ProRes 4444, alpha)
 
 Needs a venv with faster-whisper, av, pillow and pyyaml (see scripts/lyrics-requirements.txt).
@@ -12,7 +12,8 @@ The lyric text comes from project.yaml scenes[].line (split on " / "), which fol
 chants) are added when every word is in the song's vocabulary. Timing comes from Whisper; words it missed are
 interpolated inside their scene. Fix any word by editing edit/lyrics.json and re-running render.
 The overlay is the song's length and starts at song time 0; npm run timeline lays it on the lane above the scenes.
-Per project (project.yaml → edit.captions): active: "#87677b" sets the active-word colour; callout: {text, from[, to]}
+Per project (project.yaml → edit.captions): active: "#87677b" sets the active-word colour; box: true shows the
+active word in white on a rounded box of that colour (readable on any background); callout: {text, from[, to]}
 adds a static pure-white line (e.g. the ad's call to action) one row above the lyrics, from `from` (song seconds,
 default edit.voiceover.at) to `to` (default: the end of the song).
 """
@@ -77,13 +78,20 @@ def song_seconds(slug):
 # ---------------------------------------------------------------- transcribe
 def transcribe(slug):
     from faster_whisper import WhisperModel
+    from faster_whisper.tokenizer import _LANGUAGE_CODES
     project = load_project(slug)
+    # English gets the English-only model; any other music.language the multilingual one (fine for speech, weaker on singing).
+    lang = str((project.get("music") or {}).get("language") or "en").lower()
+    lang = lang if lang in _LANGUAGE_CODES else "en"
+    name = "medium.en" if lang == "en" else "medium"
     audio = vocal_stem(slug, project)
     _, edit = project_paths(slug)
-    print(f"transcribing {os.path.relpath(audio, ROOT)} (medium.en, CPU – a few minutes)")
-    model = WhisperModel("medium.en", device="cpu", compute_type="int8")
+    print(f"transcribing {os.path.relpath(audio, ROOT)} ({name}, language {lang}, CPU – a few minutes)")
+    model = WhisperModel(name, device="cpu", compute_type="int8")
     # No initial prompt (it gets echoed over instrumentals) and no conditioning on previous text.
-    segs, _ = model.transcribe(audio, language="en", word_timestamps=True, beam_size=5,
+    # Decoded here (afconvert): faster-whisper's own decoder breaks with av >= 19 ("metadata_errors").
+    samples, _ = read_wav_mono(audio, 16000)
+    segs, _ = model.transcribe(samples, language=lang, word_timestamps=True, beam_size=5,
                                condition_on_previous_text=False, vad_filter=False)
     words = [{"w": w.word.strip(), "s": round(w.start, 3), "e": round(w.end, 3), "p": round(w.probability, 3)}
              for s in segs for w in s.words]
@@ -142,8 +150,8 @@ def read_wav_mono(path, sr=22050):
 
 
 def onsets(slug):
-    """Time the known lyric lines from the vocal stem itself: no speech recognition (Whisper's English model can't
-    follow Hungarian or Romanian). Each line starts on a phrase start of the voice (after >= 0.12 s of quiet), matched
+    """Time the known lyric lines from the vocal stem itself: no speech recognition (Whisper is unreliable on
+    Hungarian or Romanian singing). Each line starts on a phrase start of the voice (after >= 0.12 s of quiet), matched
     (or a dip of >= 10 dB, slightly penalised; it must lead into >= 0.3 s of singing) to the lines in order near their scene windows (+-4 s,
     >= 2.8 s apart); inside the line, its syllables (vowel groups) are placed on the strongest syllable onsets (spectral
     flux of the voice band, in order, at least 0.12 s apart); a word starts on its first syllable."""
@@ -386,6 +394,9 @@ def render(slug, start=None, end=None, out=None):
     if cap.get("active"):
         hx = str(cap["active"]).lstrip("#")
         st["active"] = tuple(int(hx[i:i + 2], 16) for i in (0, 2, 4))
+    boxed = bool(cap.get("box"))
+    if boxed:
+        st["active_scale"] = 1.0
     callout = cap.get("callout")
     _, edit = project_paths(slug)
     with open(os.path.join(edit, "lyrics.json")) as f:
@@ -406,6 +417,18 @@ def render(slug, start=None, end=None, out=None):
                                  stroke_width=st["stroke_width"], stroke_fill=st["stroke"] + (235,))
         return img, pad - l, pad - t  # sprite, offset of the text origin inside it
 
+    def box_sprite(text, fnt, color):
+        pad, (up, down) = 30, fnt.getmetrics()
+        l, _, r, _ = fnt.getbbox(text)
+        img = Image.new("RGBA", (int(r - l) + 2 * pad, up + down + 2 * pad), (0, 0, 0, 0))
+        rect = (pad - 13, pad + round(up * 0.12), img.width - pad + 13, pad + up + round(down * 0.75))
+        ImageDraw.Draw(img).rounded_rectangle((rect[0], rect[1] + 5, rect[2], rect[3] + 5), 16, fill=(0, 0, 0, 150))
+        img = img.filter(ImageFilter.GaussianBlur(6))
+        d = ImageDraw.Draw(img)
+        d.rounded_rectangle(rect, 16, fill=color + (255,))
+        d.text((pad - l, pad), text, font=fnt, fill=st["white"] + (255,))
+        return img, pad - l, pad
+
     # Layout every line once (final positions), so words never shift while others land.
     asc = font.getmetrics()[0]
     row_h = round(st["size"] * 1.28)
@@ -424,7 +447,7 @@ def render(slug, start=None, end=None, out=None):
             for w, wl in ws:
                 w["_x"], w["_y"], w["_w"] = x, top + r * row_h, wl
                 w["_white"] = sprite(w["t"], font, st["white"])
-                w["_active"] = sprite(w["t"], font_big, st["active"])
+                w["_active"] = (box_sprite if boxed else sprite)(w["t"], font_big, st["active"])
                 x += wl + space
         # visibility window of the whole line
         ln["_in"] = ln["words"][0]["s"] - st["lead_in"]
@@ -478,7 +501,8 @@ def render(slug, start=None, end=None, out=None):
             ln = lines[li]
             canvas = canvas or Image.new("RGBA", (W, H), (0, 0, 0, 0))
             exit_k = min(1.0, max(0.0, (t - (ln["_out"] - st["exit"])) / st["exit"]))
-            for w in ln["words"]:
+            # a boxed active word goes under its neighbours' outlines, so draw it first
+            for w in sorted(ln["words"], key=lambda w: not (boxed and w["s"] <= t < w["_act_end"])):
                 land = w["s"] + st["land_at"]
                 begin = land - st["fall_in"]
                 if t < begin:

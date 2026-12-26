@@ -37,7 +37,7 @@ export const router = createRouter({
     { path: '/templates/:name?', name: 'templates', component: TemplatesView },
     { path: '/queue', name: 'queue', component: QueueView },
     { path: '/transitions', name: 'transitions', component: TransitionsView },
-    // Full-screen shot list for the phone on set (no sidebar).
+    // Full-screen shot list without the sidebar.
     { path: '/shoot/:slug', name: 'shoot-bare', component: ShootView, meta: { bare: true } },
     { path: '/:pathMatch(.*)*', redirect: '/' },
   ],

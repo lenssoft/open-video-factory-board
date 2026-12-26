@@ -1,5 +1,5 @@
 // Dashboard server: JSON API + media + the Vue SPA (web/dist) + live updates over /ws (server/live.js).
-// Binds to all interfaces for LAN access; no auth — keep it on the local network.
+// Listens on 127.0.0.1 only: there is no auth, so it must not be reachable from other machines.
 import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
@@ -13,7 +13,6 @@ import { getLyrics, saveLyrics } from '../lib/lyrics.js';
 import { getScenes, saveScenes } from '../lib/scenes.js';
 import { setArchived, deletePlan, deleteProject } from '../lib/project.js';
 import { getShoot, setShot, transitions } from '../lib/shoot.js';
-import os from 'node:os';
 import { KEYSCALES, LANGUAGES, TIMESIGNATURES, getMusic, loadStyles, musicTemplates, saveMusic } from '../lib/music.js';
 import { activity, clipsOverview, editFolder, personasOverview, projectSummary, projectsOverview, templatesOverview } from '../lib/overview.js';
 import { createLive } from './live.js';
@@ -70,10 +69,7 @@ const route = (fn) => async (req, res) => {
 const relProject = (rel) => String(rel).split('/')[1]; // vs/<project>/<kind>/<file>
 
 // ---- status / overview ----
-// LAN addresses of this dashboard, e.g. to open the Shoot page on a phone.
-const lanUrls = () => Object.values(os.networkInterfaces()).flat()
-  .filter((n) => n && n.family === 'IPv4' && !n.internal).map((n) => `http://${n.address}:${config.previewPort}`);
-app.get('/api/status', route(() => ({ ...live.status, comfyUrl: config.comfyUrl, queue: live.queue, lanUrls: lanUrls() })));
+app.get('/api/status', route(() => ({ ...live.status, comfyUrl: config.comfyUrl, queue: live.queue })));
 app.get('/api/transitions', route(() => transitions()));
 app.get('/api/projects', route(() => projectsOverview()));
 app.get('/api/projects/:slug', route((req) => {
@@ -384,7 +380,7 @@ app.use((req, res, next) => {
   res.sendFile(index);
 });
 
-server.listen(config.previewPort, '0.0.0.0', () => {
+server.listen(config.previewPort, '127.0.0.1', () => {
   console.log(`dashboard on http://localhost:${config.previewPort}`);
   if (!fs.existsSync(path.join(DIST, 'index.html'))) console.warn('web/dist is missing: run `npm run ui:build` (or `npm run ui:dev` for hot reload on :5173)');
 });

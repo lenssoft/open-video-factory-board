@@ -292,7 +292,7 @@ Then work through the tabs in order; the pipeline bar at the top of a project sh
    1920x1080 at 24 fps with the master song under the clips.
 
 Promo projects replace Keyframes and Video with a script of footage, screen and generated scenes, a **Shoot** tab (a
-checklist per setup, with a teleprompter that also works on a phone at `/shoot/<slug>`), and Resolve transition recipes at
+checklist per setup, with a teleprompter; `/shoot/<slug>` is the full-screen version), and Resolve transition recipes at
 `/transitions`.
 
 ### Command-line equivalents
